@@ -1,17 +1,25 @@
+# ==========================================
+# ユーザー登録
+# 一般ユーザーとして固定登録
+# ==========================================
 
 mutation CreateUser(
   $lineUserId: String
   $displayName: String
-  $userType: String
 ) @auth(level: PUBLIC) {
   user_insert(
     data: {
       lineUserId: $lineUserId
       displayName: $displayName
-      userType: $userType
+      userType: "volunteer"
     }
   )
 }
+
+
+# ==========================================
+# ゴミカテゴリ登録
+# ==========================================
 
 mutation CreateGarbageCategory(
   $categoryName: String!
@@ -25,6 +33,12 @@ mutation CreateGarbageCategory(
   )
 }
 
+
+# ==========================================
+# ゴミ投稿
+# 回収状況は投稿テーブルで管理
+# ==========================================
+
 mutation CreateGarbagePost(
   $userId: UUID!
   $photoUrl: String
@@ -34,7 +48,6 @@ mutation CreateGarbagePost(
   $garbageSize: String
   $hazardous: Boolean
   $aiResult: String
-  $collectionStatus: String
 ) @auth(level: USER) {
   garbagePost_insert(
     data: {
@@ -46,21 +59,20 @@ mutation CreateGarbagePost(
       garbageSize: $garbageSize
       hazardous: $hazardous
       aiResult: $aiResult
-      collectionStatus: $collectionStatus
+      collectionStatus: "未回収"
     }
   )
 }
 
+
+# ==========================================
+# ゴミ投稿削除
+# 指定された2人の管理者のみ実行可能
+# ==========================================
+
 mutation DeleteGarbagePost(
   $postId: UUID!
-) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2'") @transaction {
-  collectionStatus_deleteMany(
-    where: {
-      post: {
-        postId: { eq: $postId }
-      }
-    }
-  )
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
 
   notification_deleteMany(
     where: {
@@ -73,6 +85,52 @@ mutation DeleteGarbagePost(
   garbagePost_delete(
     key: {
       postId: $postId
+    }
+  )
+}
+
+
+# ==========================================
+# 投稿を回収済みに変更
+# 管理者のDBユーザー紐付けは不要
+# ==========================================
+
+mutation MarkGarbagePostCollected(
+  $postId: UUID!
+  $collectorId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+
+  garbagePost_update(
+    key: {
+      postId: $postId
+    }
+    data: {
+      collectionStatus: "回収済み"
+      collectedAt_expr: "request.time"
+      collector: {
+        userId: $collectorId
+      }
+    }
+  )
+}
+
+
+# ==========================================
+# 投稿を未回収に戻す
+# ==========================================
+
+mutation MarkGarbagePostUncollected(
+  $postId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+
+  garbagePost_update(
+    key: {
+      postId: $postId
+    }
+    data: {
+      collectionStatus: "未回収"
+      collectedAt: null
+      collector: null
     }
   )
 }

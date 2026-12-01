@@ -23,3 +23,34 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 .map-panel {
     grid-column: 1 / -1;
 }
+
+
+/* 投稿詳細画面：画像サイズを統一 */
+.detail-photo {
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 14px 0;
+}
+
+/* 投稿画像 */
+.detail-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 10px;
+}
+
+/* 画像がない場合 */
+.detail-photo > div {
+  width: 100%;
+  height: 100%;
+}
+

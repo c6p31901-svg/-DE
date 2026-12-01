@@ -1,0 +1,2210 @@
+﻿
+==================================================
+FILE: app\admin\app.js
+==================================================
+
+
+import { auth, dataConnect } from "./firebase.js";
+
+import {
+  onAuthStateChanged,
+  signOut
+} from "firebase/auth";
+
+import {
+  listGarbagePosts,
+  deleteGarbagePost
+} from "../../src/dataconnect-generated/esm/index.esm.js";
+
+// 管理者UID（複数人対応）
+const ADMIN_UIDS = [
+  "hRlJwg9MjVcKsGm4ugvb37oxRlt2",
+  "uRg1XoqhezLs4zu70SynLuBfUpD2"
+];
+
+// ログイン状態を確認
+
+// ログイン状態を確認
+const currentUser = await new Promise((resolve) => {
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    unsubscribe();
+    resolve(user);
+  });
+});
+
+// 管理者権限を確認
+if (!currentUser || !ADMIN_UIDS.includes(currentUser.uid)) {
+  alert("管理者権限がありません。");
+  await signOut(auth);
+  location.replace("./login.html");
+  throw new Error("管理者権限がありません。");
+}
+
+console.log("管理者認証成功:", currentUser.email);
+
+
+// ログアウト処理
+document
+  .getElementById("logout-button")
+  ?.addEventListener("click", async () => {
+    const confirmed = confirm("ログアウトしますか？");
+
+    if (!confirmed) return;
+
+    try {
+      await signOut(auth);
+      location.replace("./login.html");
+    } catch (error) {
+      console.error("ログアウトエラー:", error);
+      alert("ログアウトに失敗しました。");
+    }
+  });
+
+let postMap = null;
+let postMapGeoJsonLayer = null;
+const originalMapZones = [
+ { id: 'west', center: [35.3172, 139.3875], radius: 400, color: '#eab308', popup: '<strong>西側エリア</strong><br>ごみ量：中' },
+ { id: 'east', center: [35.3168, 139.4010], radius: 600, color: '#ef4444', popup: '<strong>東側エリア</strong><br>ごみ量：多（優先回収エリア）' }
+];
+
+function initPostMap() {
+ const mapElement = document.getElementById('post-map');
+ if (!mapElement || !window.L) {
+  const status = document.getElementById('post-map-status');
+  if (status) status.textContent = '地図ライブラリを読み込めませんでした。インターネット接続を確認してください。';
+  return;
+ }
+ if (postMap) { postMap.invalidateSize(); return; }
+
+ // 元の地図コードの対象エリアが画面内に収まる位置で表示
+ postMap = L.map('post-map', { zoomControl: false }).setView([35.3168, 139.3985], 14);
+ L.control.zoom({ position: 'bottomright' }).addTo(postMap);
+ L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+  minZoom: 10,
+  maxZoom: 20,
+  maxNativeZoom: 18,
+  attribution: '地理院タイル'
+ }).addTo(postMap);
+
+ // 元のindex (1)(1).htmlにある黄色・赤色の対象エリア
+ originalMapZones.forEach(zone => {
+  L.circle(zone.center, {
+   radius: zone.radius,
+   color: zone.color,
+   fillColor: zone.color,
+   fillOpacity: 0.35,
+   weight: 2
+  }).addTo(postMap).bindPopup(zone.popup);
+ });
+
+ // 元の地図にある注射器注意区域（紫色の円）
+ L.circle([35.3168, 139.3985], {
+  radius: 200,
+  color: '#a855f7',
+  fillColor: '#a855f7',
+  fillOpacity: 0.35,
+  weight: 2
+ }).addTo(postMap).bindPopup('<strong>注射器発見要注意区域</strong>');
+
+ // 元の地図にある危険物の警告マーカー
+ const dangerIcon = L.divIcon({
+  className: '',
+  html: '<div class="admin-danger-marker">⚠</div>',
+  iconSize: [32, 32],
+  iconAnchor: [16, 16]
+ });
+ L.marker([35.31650, 139.39850], { icon: dangerIcon })
+  .addTo(postMap)
+  .bindPopup('<strong>危険物の報告地点（サンプル）</strong><br>注射器などの危険物に注意してください。');
+
+ // 提供されたGeoJSONを地図に読み込む。ファイル内に地点があれば緑色で表示。
+ const status = document.getElementById('post-map-status');
+ fetch('./trash_places.geojson')
+  .then(response => {
+   if (!response.ok) throw new Error('GeoJSONファイルを読み込めません');
+   return response.json();
+  })
+  .then(data => {
+   if (!data || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
+    throw new Error('GeoJSONの形式がFeatureCollectionではありません');
+   }
+   postMapGeoJsonLayer = L.geoJSON(data, {
+    pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+     radius: 7, color: '#ffffff', weight: 2, fillColor: '#07805b', fillOpacity: 0.95
+    }),
+    style: () => ({ color: '#07805b', weight: 3, fillColor: '#10b981', fillOpacity: 0.25 }),
+    onEachFeature: (feature, layer) => {
+     const props = feature.properties || {};
+     const name = escapeHtml(props.name || props.名称 || props.title || 'ごみ置き場');
+     const description = escapeHtml(props.description || props.説明 || props.comment || '詳細情報は登録されていません。');
+     layer.bindPopup(`<strong>${name}</strong><br>${description}`);
+    }
+   }).addTo(postMap);
+   const count = data.features.length;
+   if (status) {
+    status.textContent = count > 0
+     ? `地図表示中：対象エリア・危険物マーカー・GeoJSON地点 ${count} 件`
+     : '地図表示中：対象エリア・危険物マーカーを表示。GeoJSONの地点データは現在0件です。';
+   }
+   // 地点が登録されている場合は、既存ゾーンも含めて範囲に収める
+   if (count > 0) {
+    const bounds = postMapGeoJsonLayer.getBounds();
+    if (bounds.isValid()) postMap.fitBounds(bounds.pad(0.15));
+   }
+  })
+  .catch(error => {
+   console.warn('GeoJSON読み込みに失敗しました。Live Server等のローカルサーバー経由で開いてください。', error);
+   if (status) status.textContent = '地図は表示中です。GeoJSONを読み込むには、フォルダをローカルサーバー（VS Code Live Server等）で開いてください。';
+  });
+
+ // サイズ計算のタイミング差を補正
+ setTimeout(() => postMap && postMap.invalidateSize(), 250);
+}
+
+const reports = [
+ {id:1,date:"2026/10/12 09:42",place:"藤沢市・海岸西側",type:"注射器のような物",comment:"砂浜に落ちている。直接触れていない。",priority:"高",status:"未対応",danger:true,age:"12分前",icon:"⚠"},
+ {id:2,date:"2026/10/12 09:18",place:"茅ヶ崎市・中央付近",type:"漂着プラスチック",comment:"ペットボトルや包装材がまとまっている。",priority:"中",status:"未対応",danger:false,age:"36分前",icon:"♻"},
+ {id:3,date:"2026/10/12 08:55",place:"平塚市・東側",type:"ごみ袋の集積",comment:"指定置き場に袋が4つあります。",priority:"中",status:"対応中",danger:false,age:"59分前",icon:"▤"},
+ {id:4,date:"2026/10/12 08:31",place:"鎌倉市・海岸付近",type:"毒性生物の疑い",comment:"青い生物が複数打ち上がっている。",priority:"高",status:"未対応",danger:true,age:"1時間23分前",icon:"⚠"},
+ {id:5,date:"2026/10/11 16:20",place:"逗子市・海岸中央",type:"流木・大型ごみ",comment:"人力での回収が難しそうです。",priority:"中",status:"未対応",danger:false,age:"昨日",icon:"🪵"},
+ {id:6,date:"2026/10/11 14:05",place:"大磯町・西側",type:"空き缶・包装材",comment:"少量の散乱ごみです。",priority:"低",status:"回収済み",danger:false,age:"昨日",icon:"♻"}
+];
+let bags = [
+ {id:1,date:"2026/10/12 08:50",place:"茅ヶ崎市・第3置き場",count:4,reporter:"ビーチクリーン湘南",status:"未回収"},
+ {id:2,date:"2026/10/12 08:15",place:"藤沢市・第2置き場",count:7,reporter:"個人ボランティア",status:"未回収"},
+ {id:3,date:"2026/10/11 15:40",place:"平塚市・第1置き場",count:3,reporter:"湘南美化グループ",status:"未回収"},
+ {id:4,date:"2026/10/11 11:20",place:"鎌倉市・第4置き場",count:5,reporter:"海岸清掃チーム",status:"回収済み"}
+];
+let notices = [
+ {title:"危険な漂着生物に注意",category:"安全情報",body:"海岸に毒性のある生物が漂着している可能性があります。見つけても触れず、位置と写真を報告してください。",date:"2026/10/12"},
+ {title:"週末のビーチクリーン参加者募集",category:"ボランティア募集",body:"週末の清掃活動に参加できる方を募集しています。活動前に最新のお知らせをご確認ください。",date:"2026/10/10"}
+];
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const statusClass = s => s==="回収済み" ? "done" : s==="対応中" ? "progress" : "unresolved";
+const priorityClass = p => p==="高" ? "high" : p==="中" ? "medium" : "low";
+function statusPill(s){return `<span class="status-pill ${statusClass(s)}">${s}</span>`}
+function priorityPill(p){return `<span class="priority-pill ${priorityClass(p)}">優先度 ${p}</span>`}
+function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2400)}
+function updateStats(){
+ $("#stat-open").textContent=reports.filter(r=>r.status!=="回収済み").length;
+ $("#stat-danger").textContent=reports.filter(r=>r.danger&&r.status!=="回収済み").length;
+ $("#stat-bags").textContent=bags.filter(b=>b.status==="未回収").length;
+ $("#stat-today").textContent=reports.filter(r=>r.date.startsWith("2026/10/12")).length;
+ $("#nav-report-count").textContent=reports.filter(r=>r.status==="未対応").length;
+}
+function reportRow(r,compact=false){
+ return `<tr><td>${r.date}</td><td><span class="table-place">${r.place}</span><span class="table-sub">デモ位置情報</span></td><td><span class="table-tag">${r.icon} ${r.type}</span></td><td>${priorityPill(r.priority)}</td><td>${statusPill(r.status)}</td><td><button class="mini-btn" data-detail="${r.id}">詳細・対応</button>${r.dbPostId ? `<button class="mini-btn" data-delete-post="${r.id}">削除</button>` : ""}</td></tr>`;
+}
+function renderRecent(){ $("#recent-table").innerHTML=reports.slice(0,4).map(r=>reportRow(r,true)).join("");}
+function renderReports(){
+ const q=$("#report-search").value.toLowerCase(), st=$("#status-filter").value, pr=$("#priority-filter").value;
+ const rows=reports.filter(r=>(`${r.place} ${r.type} ${r.comment}`.toLowerCase().includes(q))&&(st==="all"||r.status===st)&&(pr==="all"||r.priority===pr));
+ $("#reports-table").innerHTML=rows.length?rows.map(r=>reportRow(r)).join(""):`<tr><td colspan="6">該当する投稿はありません。</td></tr>`;
+}
+function renderPriority(){
+ const items=reports.filter(r=>r.status!=="回収済み").sort((a,b)=>({高:0,中:1,低:2}[a.priority]-({高:0,中:1,低:2}[b.priority]))).slice(0,3);
+ $("#priority-list").innerHTML=items.map(r=>`<div class="priority-item"><div class="priority-symbol ${r.danger?"danger":"warn"}">${r.danger?"!":"●"}</div><div class="priority-text"><strong>${r.type}</strong><small>${r.place} ・ ${r.age}</small></div>${priorityPill(r.priority)}</div>`).join("");
+}
+function renderDanger(){
+ const items=reports.filter(r=>r.danger&&r.status!=="回収済み");
+ $("#danger-cards").innerHTML=items.length?items.map(r=>`<article class="danger-card"><div class="danger-card-top">${priorityPill(r.priority)}<span class="table-sub">${r.date}</span></div><h3>⚠ ${r.type}</h3><p>${r.comment}</p><div class="danger-meta">場所：${r.place}　/　AI判定：危険物の疑い（デモ）</div><div class="danger-actions"><button class="primary" data-detail="${r.id}">投稿詳細を確認</button><button class="outline" data-status="${r.id}" data-next="対応中">対応中にする</button></div></article>`).join(""):`<div class="panel">現在、未対応の危険物投稿はありません。</div>`;
+}
+function renderBags(){
+ $("#bags-table").innerHTML=bags.map(b=>`<tr><td>${b.date}</td><td><span class="table-place">${b.place}</span></td><td>${b.count}袋</td><td>${b.reporter}</td><td>${statusPill(b.status==="回収済み"?"回収済み": "未対応")}</td><td>${b.status==="未回収"?`<button class="mini-btn" data-bag="${b.id}">回収済みにする</button>`:"—"}</td></tr>`).join("");
+}
+function renderNotices(){
+ $("#notice-list").innerHTML=notices.map(n=>`<article class="notice-item"><small>${n.date}</small><div><span class="category-label">${n.category}</span></div><strong>${escapeHtml(n.title)}</strong><p>${escapeHtml(n.body)}</p></article>`).join("");
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function openDetail(id){
+ const r=reports.find(x=>x.id===Number(id));if(!r)return;
+ $("#detail-content").innerHTML=`<h2>投稿詳細 #${r.id}</h2><div class="detail-photo">${r.icon}</div><dl class="detail-fields"><dt>投稿日時</dt><dd>${r.date}</dd><dt>場所</dt><dd>${r.place}</dd><dt>ごみ情報</dt><dd>${r.type}</dd><dt>優先度</dt><dd>${priorityPill(r.priority)}</dd><dt>状態</dt><dd>${statusPill(r.status)}</dd><dt>コメント</dt><dd>${escapeHtml(r.comment)}</dd><dt>AI判定</dt><dd>${r.danger?"危険物の疑い（要目視確認）":"危険物判定なし（デモ）"}</dd></dl><div class="dialog-actions"><button class="outline" data-status="${r.id}" data-next="未対応">未対応に戻す</button><button class="outline" data-status="${r.id}" data-next="対応中">対応中にする</button><button class="primary" data-status="${r.id}" data-next="回収済み">回収済みにする</button></div>`;
+ $("#detail-dialog").showModal();
+}
+function navigate(view){
+ $$(".view").forEach(el=>el.classList.add("hidden"));
+ const target=$(`#${view}-view`);if(target)target.classList.remove("hidden");
+ $$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+ const names={dashboard:"ダッシュボード",reports:"ごみ投稿管理",danger:"危険物確認",bags:"ごみ袋回収管理",notices:"お知らせ管理",cleaning:"清掃計画"};
+ $("#page-title").textContent=names[view]||"管理画面";
+ if(view==="reports")renderReports();
+ if(view==="dashboard" && postMap) setTimeout(()=>postMap.invalidateSize(), 80);
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+document.addEventListener("click", async e => {
+  const nav = e.target.closest("[data-view]");
+  if (nav) navigate(nav.dataset.view);
+
+  const go = e.target.closest("[data-goto]");
+  if (go) navigate(go.dataset.goto);
+
+  const det = e.target.closest("[data-detail]");
+  if (det) openDetail(det.dataset.detail);
+
+  // Firebaseの投稿削除処理
+  const deleteButton = e.target.closest("[data-delete-post]");
+
+  if (deleteButton) {
+    const report = reports.find(
+      r => r.id === Number(deleteButton.dataset.deletePost)
+    );
+
+    if (!report || !report.dbPostId) {
+      showToast("削除対象の投稿が見つかりません。");
+      return;
+    }
+
+    const confirmed = confirm(
+      "この投稿を削除しますか？\n関連する回収状況と通知も削除されます。"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteGarbagePost(dataConnect, {
+        postId: report.dbPostId
+      });
+
+      showToast("投稿を削除しました。");
+      await loadRealReports();
+
+    } catch (error) {
+      console.error("投稿削除エラー:", error);
+      showToast("投稿の削除に失敗しました。");
+    }
+
+    return;
+  }
+
+  // 投稿の回収状況変更
+  const status = e.target.closest("[data-status]");
+
+  if (status) {
+    const r = reports.find(
+      x => x.id === Number(status.dataset.status)
+    );
+
+    if (r) {
+      r.status = status.dataset.next;
+      $("#detail-dialog").close();
+      refresh();
+      showToast(`投稿 #${r.id} を「${r.status}」に更新しました`);
+    }
+  }
+
+  // ごみ袋の回収状況変更
+  const bag = e.target.closest("[data-bag]");
+
+  if (bag) {
+    const b = bags.find(
+      x => x.id === Number(bag.dataset.bag)
+    );
+
+    if (b) {
+      b.status = "回収済み";
+      renderBags();
+      updateStats();
+      showToast("ごみ袋を回収済みに更新しました");
+    }
+  }
+});
+
+$("#report-search").addEventListener("input",renderReports);
+$("#status-filter").addEventListener("change",renderReports);
+$("#priority-filter").addEventListener("change",renderReports);
+function refresh(){updateStats();renderRecent();renderReports();renderPriority();renderDanger();renderBags();}
+$("#notice-form").addEventListener("submit",e=>{
+ e.preventDefault();
+ notices.unshift({title:$("#notice-title").value.trim(),category:$("#notice-category").value,body:$("#notice-body").value.trim(),date:new Date().toLocaleDateString("ja-JP").replaceAll("/","/")});
+ renderNotices();e.target.reset();showToast("お知らせをデモ画面に追加しました");
+});
+$("#export-btn").addEventListener("click",()=>{
+ const header=["投稿ID","投稿日時","場所","ごみ情報","コメント","優先度","状態"];
+ const rows=reports.map(r=>[r.id,r.date,r.place,r.type,r.comment,r.priority,r.status]);
+ const csv=[header,...rows].map(row=>row.map(v=>`"${String(v).replaceAll('"','""')}"`).join(",")).join("\r\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="kaigan_reports_demo.csv";a.click();URL.revokeObjectURL(url);showToast("投稿一覧のCSVを書き出しました");
+});
+$("#today-label").textContent=new Date().toLocaleDateString("ja-JP",{year:"numeric",month:"long",day:"numeric",weekday:"short"});
+refresh();
+renderNotices();
+initPostMap();
+loadRealReports();
+
+async function loadRealReports() {
+  console.log("[Data Connect] 投稿取得を開始");
+
+  try {
+    const result = await listGarbagePosts(dataConnect);
+    const posts = result.data?.garbagePosts ?? [];
+
+    console.log("[Data Connect] 取得件数:", posts.length);
+    console.log("[Data Connect] 取得データ:", posts);
+
+    reports.splice(
+      0,
+      reports.length,
+      ...posts.map((p, index) => ({
+        id: index + 1,
+        dbPostId: p.postId,
+        date: p.postedAt
+          ? new Date(p.postedAt).toLocaleString("ja-JP")
+          : "",
+        place: `${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)}`,
+        type: p.aiResult || "ごみ投稿",
+        comment: p.comment || "",
+        priority: p.hazardous ? "高" : "中",
+        status: p.collectionStatus === "回収済み"
+          ? "回収済み"
+          : p.collectionStatus === "対応中"
+            ? "対応中"
+            : "未対応",
+        danger: Boolean(p.hazardous),
+        age: p.user?.displayName || "投稿者不明",
+        icon: p.hazardous ? "⚠" : "🗑️",
+        photoUrl: p.photoUrl,
+        latitude: p.latitude,
+        longitude: p.longitude
+      }))
+    );
+
+    refresh();
+    showToast(`実際の投稿を ${posts.length} 件読み込みました`);
+  } catch (error) {
+    console.error("[Data Connect] 投稿取得エラー:", error);
+    showToast("投稿データを読み込めませんでした。");
+  }
+}
+
+
+
+==================================================
+FILE: app\admin\auth.js
+==================================================
+
+
+import {
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut
+} from "firebase/auth";
+
+import { auth } from "./firebase.js";
+
+// 管理者UID
+const ADMIN_UIDS = [
+  "hRlJwg9MjVcKsGm4ugvb37oxRlt2",
+  "uRg1XoqhezLs4zu70SynLuBfUpD2"
+];
+
+const form = document.getElementById("login-form");
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
+const loginButton = document.getElementById("login-button");
+const message = document.getElementById("message");
+
+// ログイン状態の確認
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return;
+
+  if (ADMIN_UIDS.includes(user.uid)) {
+    location.replace("./kannri_index.html");
+  } else {
+    await signOut(auth);
+    message.textContent = "このアカウントには管理者権限がありません。";
+  }
+});
+
+// ログイン処理
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  message.textContent = "";
+  loginButton.disabled = true;
+  loginButton.textContent = "ログイン中...";
+
+  try {
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    const result = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
+    // UIDによる管理者判定
+    if (!ADMIN_UIDS.includes(result.user.uid)) {
+      await signOut(auth);
+      throw new Error("このアカウントには管理者権限がありません。");
+    }
+
+    location.replace("./kannri_index.html");
+
+  } catch (error) {
+    console.error("ログインエラー:", error);
+
+    if (error.message === "このアカウントには管理者権限がありません。") {
+      message.textContent = error.message;
+    } else if (
+      error.code === "auth/invalid-credential"
+    ) {
+      message.textContent = "メールアドレスまたはパスワードが正しくありません。";
+    } else if (
+      error.code === "auth/too-many-requests"
+    ) {
+      message.textContent = "ログイン試行回数が多すぎます。時間をおいて再試行してください。";
+    } else {
+      message.textContent = "ログインに失敗しました。設定を確認してください。";
+    }
+
+  } finally {
+    loginButton.disabled = false;
+    loginButton.textContent = "ログイン";
+  }
+});
+
+
+
+==================================================
+FILE: app\admin\firebase.js
+==================================================
+
+
+import { initializeApp, getApps, getApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getDataConnect } from "firebase/data-connect";
+import {
+  connectorConfig
+} from "../../src/dataconnect-generated/esm/index.esm.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCYDC_cEmV1ElV6gFqph5ieGS9akQ8v9tg",
+  authDomain: "beach-cleanup-14fd4.firebaseapp.com",
+  projectId: "beach-cleanup-14fd4",
+  storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
+  messagingSenderId: "415491442995",
+  appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
+};
+
+// Firebaseを初期化
+export const firebaseApp = getApps().length
+  ? getApp()
+  : initializeApp(firebaseConfig);
+
+// Authentication
+export const auth = getAuth(firebaseApp);
+
+// Data Connect
+export const dataConnect = getDataConnect(
+  firebaseApp,
+  connectorConfig
+);
+
+
+
+==================================================
+FILE: app\admin\kannri_index.html
+==================================================
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>海岸美化財団 管理者ダッシュボード</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- 投稿マップで使用するLeafletの地図ライブラリ -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    /* 投稿マップの下に表示される投稿一覧（例：注射器のような物）を非表示にする */
+    #priority-list {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div><h2>海岸美化財団</h2><small></small></div>
+    </div>
+    <nav>
+      <button class="nav-item active" data-view="dashboard"><span>▦</span>ホーム</button>
+      <button class="nav-item" data-view="reports"><span>📍</span> ごみ投稿管理 <b id="nav-report-count"></b></button>
+      <button class="nav-item" data-view="danger"><span>⚠</span> 危険物確認</button>
+      <button class="nav-item" data-view="bags"><span>▤</span> ごみ袋回収管理</button>
+      <button class="nav-item" data-view="notices"><span>✉</span> お知らせ管理</button>
+      <button class="nav-item" data-view="cleaning"><span>⌖</span> 清掃計画</button>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow"></p>
+        <h1 id="page-title">ホーム</h1>
+      </div>
+      <div class="top-actions">
+        <span class="today" id="today-label"></span>
+        <div class="admin-label">
+          <strong>財団管理者画面</strong>
+          <small>ログイン中</small>
+        </div>
+
+        <button id="logout-button" class="outline">
+          ログアウト
+        </button>
+      </div>
+    </header>
+
+    <section id="dashboard-view" class="view">
+      <div class="stat-grid">
+        <article class="stat-card"><div class="stat-top"><span>未対応の投稿</span><span class="stat-icon blue">📍</span></div><strong id="stat-open"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>危険物の疑い</span><span class="stat-icon red">⚠</span></div><strong id="stat-danger"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>未回収のごみ袋</span><span class="stat-icon amber">▤</span></div><strong id="stat-bags"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>本日の投稿</span><span class="stat-icon green">↗</span></div><strong id="stat-today"></strong><small></small></article>
+      </div>
+
+      <div class="content-grid">
+        <section class="panel map-panel">
+          <div class="panel-heading"><div><h3>投稿マップ</h3><p></p></div><button class="text-button" data-goto="reports"><!--文字を入れる--></button></div>
+          <div class="post-map-shell">
+            <!-- index (1)(1).html のLeaflet地図を投稿マップ内に表示 -->
+            <div id="post-map" class="post-map" role="application" aria-label="湘南・三浦海岸の投稿マップ"></div>
+            <div class="map-legend post-map-legend">
+              <span><i class="legend-dot yellow-dot"></i>ごみ量：中</span>
+              <span><i class="legend-dot red-dot"></i>ごみ量：多</span>
+              <span><i class="legend-dot purple-dot"></i>危険物注意区域</span>
+              <span><i class="legend-dot green-dot"></i>GeoJSON地点</span>
+            </div>
+          </div>
+          <p id="post-map-status" class="demo-note">地図データを読み込み中です。</p>
+          <div id="priority-list" class="priority-list"></div>
+        </section>
+      </div>
+
+      <section class="panel table-panel">
+        <div class="panel-heading"><div><h3>最新のごみ投稿</h3><p></p></div><button class="text-button" data-goto="reports">すべて見る →</button></div>
+        <div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>ごみ情報</th><th>優先度</th><th>状態</th><th></th></tr></thead><tbody id="recent-table"></tbody></table></div>
+      </section>
+    </section>
+
+    <section id="reports-view" class="view hidden">
+      <div class="page-intro"><div><h2>ごみ投稿管理</h2><p>投稿された写真・位置・コメントを確認し、回収状況を更新します。</p></div><button class="outline" id="export-btn">CSVを書き出す</button></div>
+      <div class="toolbar"><input id="report-search" type="search" placeholder="場所・ごみの種類で検索"><select id="status-filter"><option value="all">すべての状態</option><option value="未対応">未対応</option><option value="対応中">対応中</option><option value="回収済み">回収済み</option></select><select id="priority-filter"><option value="all">すべての優先度</option><option value="高">高</option><option value="中">中</option><option value="低">低</option></select></div>
+      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>投稿内容</th><th>優先度</th><th>状態</th><th>操作</th></tr></thead><tbody id="reports-table"></tbody></table></div></section>
+    </section>
+
+    <section id="danger-view" class="view hidden">
+      <div class="page-intro"><div><h2>危険物確認</h2><p>AI判定は参考情報です。安全確認と対応判断は財団職員が行ってください。</p></div></div>
+      <div class="notice warning"><strong>⚠ 安全上の注意</strong><span>注射器・毒性のある漂着生物などは、素手で触れず、必要に応じて関係機関へ連絡してください。</span></div>
+      <div id="danger-cards" class="danger-grid"></div>
+    </section>
+
+    <section id="bags-view" class="view hidden">
+      <div class="page-intro"><div><h2>ごみ袋回収管理</h2><p>ボランティアが集積したごみ袋と指定置き場の回収状況を管理します。</p></div></div>
+      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>報告日時</th><th>指定置き場</th><th>袋数</th><th>報告者</th><th>状態</th><th>操作</th></tr></thead><tbody id="bags-table"></tbody></table></div></section>
+    </section>
+
+    <section id="notices-view" class="view hidden">
+      <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>
+      <div class="content-grid notice-layout">
+        <section class="panel">
+          <h3>お知らせを作成</h3>
+          <form id="notice-form">
+            <label>タイトル<input id="notice-title" required maxlength="80" placeholder="例：高波に注意してください"></label>
+            <label>カテゴリ<select id="notice-category"><option>安全情報</option><option>ボランティア募集</option><option>清掃活動</option><option>その他</option></select></label>
+            <label>本文<textarea id="notice-body" required rows="5" maxlength="500" placeholder="お知らせ内容を入力してください"></textarea></label>
+            <button class="primary" type="submit">お知らせを追加</button>
+          </form>
+          <p class="demo-note">※ このデモでは画面内に追加されます。LINEへの実送信は行いません。</p>
+        </section>
+        <section class="panel"><div class="panel-heading"><div><h3>登録済みのお知らせ</h3><p>新しい順</p></div></div><div id="notice-list" class="notice-list"></div></section>
+      </div>
+    </section>
+
+    <section id="cleaning-view" class="view hidden">
+      <div class="page-intro"><div><h2>清掃計画</h2><p>投稿状況を参考に、確認・清掃を優先する区域を整理します。</p></div></div>
+      <div class="notice info"><strong>計画案について</strong><span>下記はデモ用の仮データです。実際の清掃区域は、職員の現地確認と安全判断を経て決定してください。</span></div>
+      <div class="plan-grid">
+        <article class="plan-card"><span class="priority-pill high">優先度 高</span><h3>藤沢・海岸西側（仮）</h3><p>危険物の疑いがある投稿を確認。まず現地の安全を確認。</p><div class="plan-meta">関連投稿：2件　/　推奨：職員確認</div><button class="outline" data-goto="danger">危険物を確認</button></article>
+        <article class="plan-card"><span class="priority-pill medium">優先度 中</span><h3>茅ヶ崎・中央付近（仮）</h3><p>漂着ごみの投稿が複数。回収状況を確認して清掃を検討。</p><div class="plan-meta">関連投稿：3件　/　推奨：状況確認</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
+        <article class="plan-card"><span class="priority-pill low">優先度 低</span><h3>平塚・東側（仮）</h3><p>現時点では緊急性の低い投稿。次回巡回時に確認。</p><div class="plan-meta">関連投稿：1件　/　推奨：次回巡回</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detail-dialog" class="detail-dialog">
+    <form method="dialog"><button class="dialog-close" aria-label="閉じる">×</button></form>
+    <div id="detail-content"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+
+
+
+==================================================
+FILE: app\admin\login.html
+==================================================
+
+
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理者ログイン | 海岸美化財団</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #f1f5f9;
+      font-family: sans-serif;
+      padding: 20px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 40px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      font-size: 23px;
+      color: #1e293b;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #64748b;
+      font-size: 14px;
+      margin-bottom: 30px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 18px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #334155;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      margin-top: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    input:focus {
+      outline: 2px solid #2563eb;
+      border-color: #2563eb;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #message {
+      margin-top: 18px;
+      color: #dc2626;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .brand {
+      color: #2563eb;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="login-card">
+    <div class="brand">海岸美化財団</div>
+
+    <h1>管理者ログイン</h1>
+    <p class="subtitle">
+      管理者アカウントでログインしてください。
+    </p>
+
+    <form id="login-form">
+      <label>
+        メールアドレス
+        <input
+          type="email"
+          id="email"
+          required
+          autocomplete="username"
+          placeholder="メールアドレス"
+        >
+      </label>
+
+      <label>
+        パスワード
+        <input
+          type="password"
+          id="password"
+          required
+          autocomplete="current-password"
+          placeholder="パスワード"
+        >
+      </label>
+
+      <button type="submit" id="login-button">
+        ログイン
+      </button>
+    </form>
+
+    <p id="message" role="alert"></p>
+  </main>
+
+  <script type="module" src="./auth.js"></script>
+</body>
+</html>
+
+
+
+==================================================
+FILE: app\index.html
+==================================================
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>湘南美化 Web GIS Dashboard</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Turf.js (円およびポリゴン判定用) -->
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .side-menu-drawer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 280px;
+            background-color: #0f172a;
+            z-index: 50;
+            transition: transform 0.3s ease-in-out;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+        }
+        .side-menu-drawer.is-closed {
+            transform: translateX(-100%);
+        }
+        .menu-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 40;
+        }
+        .fullscreen-page {
+            position: fixed;
+            inset: 0;
+            background-color: #0f172a;
+            z-index: 30;
+            overflow-y: auto;
+            color: #f8fafc;
+        }
+        .hamburger-btn, .drawer-close-btn, .back-to-map-btn {
+            background-color: #1e293b;
+            color: #f8fafc;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .geo-status-badge {
+            background-color: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #334155;
+            margin-bottom: 1rem;
+        }
+        .drawer-title {
+            font-size: 1.25rem;
+            font-weight: bold;
+        }
+        .drawer-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .drawer-item {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+        .drawer-item:hover {
+            background-color: #1e293b;
+        }
+        .trash-item {
+            background-color: #ffffff;
+            color: #0f172a;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            display: flex;
+            gap: 1rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .trash-image-placeholder {
+            width: 80px;
+            height: 80px;
+            background-color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 font-sans text-slate-100 overflow-hidden">
+
+    <!-- 🗺️ 地図エリア -->
+    <div id="leaflet-map" class="absolute inset-0 z-0" aria-label="インタラクティブマップ"></div>
+
+    <!-- ☰ ハンバーガーボタン & GPSステータス -->
+    <div class="absolute top-6 left-6 z-10 flex items-center gap-3">
+        <button id="menu-open-btn" aria-label="メニューを開く" class="hamburger-btn">
+            <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+        <!-- 📍 GPSステータス表示パネル -->
+        <div id="geo-status-badge" class="geo-status-badge">
+            <span id="geo-status-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+            <span id="geo-status-text" class="text-slate-200">現在地を取得中...</span>
+        </div>
+    </div>
+
+    <!-- ⬛ メニュー背景オーバーレイ -->
+    <div id="menu-overlay" class="menu-overlay hidden"></div>
+
+    <!-- 📱 サイドメニュー -->
+    <aside id="side-menu" class="side-menu-drawer is-closed">
+        <div class="drawer-header">
+            <button id="menu-close-btn" aria-label="メニューを閉じる" class="drawer-close-btn">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span class="drawer-title">メニュー</span>
+        </div>
+
+        <nav class="drawer-nav">
+            <button id="nav-notice-btn" class="drawer-item">お知らせ</button>
+            <button id="nav-trash-btn" class="drawer-item">ごみ一覧</button>
+            <button id="nav-notify-btn" class="drawer-item">通知</button>
+        </nav>
+    </aside>
+
+    <!-- 📄 お知らせ画面 -->
+     <section id="notice-page" class="fullscreen-page hidden">
+        <div class="p-6 max-w-2xl mx-auto w-full">
+            <button class="back-to-map-btn mb-6" aria-label="マップに戻る">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div class="space-y-10 pt-2">
+                <article class="space-y-3">
+                    <h2 class="text-xl font-bold tracking-tight">ボランティア活動募集</h2>
+                    <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                </article>
+                <article class="space-y-3">
+                    <h2 class="text-xl font-bold tracking-tight">危険海岸漂着物のお知らせ</h2>
+                    <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- 🖼️ ごみ一覧機能画面（DB連携版） -->
+    <!-- 🖼️ ごみ一覧機能画面 -->
+    <section id="trash-page" class="fullscreen-page hidden">
+        <header class="flex items-center gap-4 px-6 py-4 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
+            <button class="back-to-map-btn" aria-label="マップに戻る">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+
+            <h1 class="text-lg font-bold text-center flex-1 pr-8">ごみ一覧機能</h1>
+        </header>
+
+        <div id="trash-list" class="p-6 max-w-2xl mx-auto w-full space-y-6">
+           <p class="text-slate-600">
+              投稿を読み込んでいます...
+            </p>
+        </div>
+
+    </section>
+
+    
+    <!-- 🔔 通知画面 -->
+    <section id="notify-page" class="fullscreen-page hidden">
+        <header class="flex items-center gap-4 px-6 py-4 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
+            <button class="back-to-map-btn" aria-label="マップに戻る">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <h1 class="text-lg font-bold text-center flex-1 pr-8">通知機能</h1>
+        </header>
+
+        <div class="p-6 max-w-2xl mx-auto w-full text-center text-slate-400 pt-20">
+            （通知画面のデザインは準備中です）
+        </div>
+    </section>
+
+    <!-- ⚙️ スクリプト -->
+    <script>
+        let map;
+        let userMarker = null;
+        let isInitialPositionSet = false;
+
+         // 🟡 従来の円領域（一様円）設定データ
+        const allowedZones = [
+            { id: 'west', name: '西側エリア', center: [35.3172, 139.3875], radius: 400, color: '#eab308', popup: "<strong>西側エリア</strong><br>ゴミ量: 中" },
+            { id: 'east', name: '東側エリア', center: [35.3168, 139.4010], radius: 600, color: '#ef4444', popup: "<strong>東側エリア</strong><br>ゴミ量: 多 (優先回収エリア)" }
+        ];
+
+        // 🔷 外部GeoJSONデータ保存用変数
+        let loadedCoastalZones = null;
+
+        function initMap() {
+            const defaultLatLng = [35.2500, 139.5500];
+            
+            map = L.map('leaflet-map', {
+                zoomControl: false, 
+                attributionControl: false 
+            }).setView(defaultLatLng, 11);
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {
+                maxNativeZoom: 18,
+                minZoom: 9
+            }).addTo(map);
+
+            allowedZones.forEach(z => {
+                L.circle(z.center, {
+                    radius: z.radius,
+                    color: z.color,
+                    fillColor: z.color,
+                    fillOpacity: 0.4,
+                    weight: 2
+                }).addTo(map).bindPopup(z.popup);
+            });
+
+            // ⚠️ 注射器発見要注意区域（パープル円＆アイコン）
+            L.circle([35.3168, 139.3985], {
+                radius: 200, color: '#a855f7', fillColor: '#a855f7', fillOpacity: 0.6, weight: 2
+            }).addTo(map).bindPopup("<strong>注射器発見要注意区域</strong>");
+
+            L.marker([35.31650, 139.39850], {
+                icon: L.divIcon({
+                    className: 'custom-pin-danger',
+                    html: '<div class="bg-red-500 text-white rounded-full p-2.5 shadow-lg border-2 border-white flex items-center justify-center w-10 h-10 animate-bounce text-sm">⚠️</div>',
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20]
+                })
+            }).addTo(map);
+
+            // 🔷 coastal_zones.geojson の読み込み・描画 ＆ エリア自動フィット
+            fetch("/app/coastal_zones.geojson")
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    loadedCoastalZones = data;
+                    const polygonLayer = L.geoJSON(data, {
+                        style: function(feature) {
+                            return {
+                                color: '#06b6d4',      // シアン系枠線
+                                fillColor: '#0891b2',  // 塗りつぶしの色
+                                fillOpacity: 0.35,     // 透過表示
+                                weight: 2
+                            };
+                        },
+                        onEachFeature: function(feature, layer) {
+                            const id = feature.properties.id || '海岸エリア';
+                            layer.bindPopup(`
+                                <div class="p-1 text-slate-900">
+                                    <strong class="text-sm font-bold">${id}</strong><br>
+                                    <span class="text-xs text-slate-600">海岸管理ジオフェンス区域</span>
+                                </div>
+                            `);
+                        }
+                    }).addTo(map);
+
+            // ★ 読み込み時、砂浜海岸データ全体にカメラを自動フィット
+                    if (polygonLayer.getBounds().isValid()) {
+                        map.fitBounds(polygonLayer.getBounds(), { padding: [50, 50] });
+                    }
+                })
+                .catch(error => console.error('海岸線 GeoJSON (coastal_zones.geojson) の読み込みに失敗しました:', error));
+
+                        // ごみ置き場のマーカーを表示
+            loadGeoJSONOnMap();
+
+            // ごみ投稿のマーカーをFirebaseから取得して表示
+            if (typeof window.loadGarbagePostsOnMap === "function") {
+                window.loadGarbagePostsOnMap(map);
+            } else {
+                console.error("loadGarbagePostsOnMap が見つかりません。");
+            }
+
+            // 現在地の取得
+            startGeolocationWatch();
+
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 300);
+        }
+
+        // 外部の Untitled.geojson 読み込み（ごみ置き場ピン等）
+        function loadGeoJSONOnMap() {
+            const customTrashIcon = L.divIcon({
+                className: 'custom-trash-icon',
+                html: '<div class="bg-emerald-600 text-white p-2 rounded-full border-2 border-white shadow-md text-xs flex items-center justify-center w-8 h-8">🗑️</div>',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+
+            fetch('Untitled.geojson')
+                .then(response => response.ok ? response.json() : null)
+                .then(data => {
+                    if (!data) return;
+                    L.geoJSON(data, {
+                        pointToLayer: (feature, latlng) => L.marker(latlng, { icon: customTrashIcon }),
+                        onEachFeature: (feature, layer) => {
+                            const props = feature.properties || {};
+                            const name = props.name || 'ごみ置き場';
+                            let description = props.description ? (typeof props.description === 'object' ? (props.description.value || '') : props.description) : '詳細情報なし';
+                            layer.bindPopup(`
+                                <div class="p-1 max-w-xs text-slate-900">
+                                    <strong class="text-base text-emerald-800">${name}</strong>
+                                    <div class="mt-2 text-xs leading-relaxed overflow-hidden">${description}</div>
+                                </div>
+                            `);
+                        }
+                    }).addTo(map);
+                })
+                .catch(error => console.warn('Untitled.geojsonの読み込みをスキップしました:', error));
+        }
+
+        
+        // 📍 現在地判定（一様円 ＋ 砂浜バッファーエリアの両方で判定）
+        
+        function startGeolocationWatch() {
+            if (!navigator.geolocation) {
+                updateStatusBadge(false, "Geolocation非対応ブラウザ");
+                return;
+            }
+
+            
+            const userIcon = L.divIcon({
+                className: 'custom-user-icon',
+                html: '<div class="relative"><div class="w-5 h-5 bg-blue-500 rounded-full border-2 border-white shadow-md"></div><div class="absolute -inset-1 rounded-full bg-blue-500/40 animate-ping"></div></div>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+
+            navigator.geolocation.watchPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    
+                    if (!userMarker) {
+                        userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map).bindPopup("現在地");
+                    } else {
+                        userMarker.setLatLng([lat, lng]);
+                    }
+
+                    // ※ 現在地への強制ズーム移動（map.setView）は削除し、全体表示を優先させています
+
+                    
+                    const userPoint = turf.point([lng, lat]);
+                    let detectedZoneName = null;
+
+                    // 1️⃣ 一様円（allowedZones）のエリア内チェック
+                    for (const zone of allowedZones) {
+                        const zoneCenter = turf.point([zone.center[1], zone.center[0]]);
+                        const distanceMeters = turf.distance(userPoint, zoneCenter, { units: 'meters' });
+                        
+                        if (distanceMeters <= zone.radius) {
+                            detectedZoneName = zone.name;
+                            break;
+                        }
+                    }
+
+                // 2️⃣ 読み込んだ coastal_zones.geojson (Polygon/MultiPolygon) のエリア内チェック
+                    if (!detectedZoneName && loadedCoastalZones && loadedCoastalZones.features) {
+                        for (const feature of loadedCoastalZones.features) {
+                            const geomType = feature.geometry.type;
+                            if (geomType === 'Polygon' || geomType === 'MultiPolygon') {
+                                if (turf.booleanPointInPolygon(userPoint, feature)) {
+                                    detectedZoneName = feature.properties.id || '砂浜エリア';
+                                    break;
+                                }
+                            } else if (geomType === 'LineString' || geomType === 'MultiLineString') {
+                                const distanceKm = turf.pointToLineDistance(userPoint, feature, { units: 'kilometers' });
+                                if (distanceKm <= 0.08) { // 80m以内
+                                    detectedZoneName = feature.properties.id || '海岸沿い';
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // 🎯 判定結果の更新
+                    if (detectedZoneName) {
+                        updateStatusBadge(true, `${detectedZoneName}: DB登録可能`);
+                        savePositionToDatabase(lat, lng, detectedZoneName);
+                    } else {
+                        updateStatusBadge(false, "エリア外: DB反映除外");
+                    }
+                },
+                (error) => {
+                    updateStatusBadge(false, "位置情報の取得失敗");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        
+        function updateStatusBadge(isInside, message) {
+            const dot = document.getElementById('geo-status-dot');
+            const text = document.getElementById('geo-status-text');
+
+            text.innerText = message;
+            if (isInside) {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+            } else {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+            }
+        }
+
+        
+        function savePositionToDatabase(lat, lng, zoneName) {
+            console.log(`[DB反映実行] 判定エリア=${zoneName}, 緯度=${lat}, 経度=${lng}`);
+
+        }
+
+        // --- UI制御 ---
+        const sideMenu = document.getElementById('side-menu');
+        const overlay = document.getElementById('menu-overlay');
+        const pages = [
+            document.getElementById('notice-page'),
+            document.getElementById('trash-page'),
+            document.getElementById('notify-page')
+        ];
+
+        function toggleMenu(open) {
+            sideMenu.classList.toggle('is-closed', !open);
+            overlay.classList.toggle('hidden', !open);
+        }
+
+        function showPage(targetPage) {
+            toggleMenu(false);
+            pages.forEach(page => page.classList.add('hidden'));
+            targetPage.classList.remove('hidden');
+        }
+
+        function returnToMap() {
+            pages.forEach(page => page.classList.add('hidden'));
+            toggleMenu(false);
+        }
+
+        document.getElementById('menu-open-btn').addEventListener('click', () => toggleMenu(true));
+        document.getElementById('menu-close-btn').addEventListener('click', () => toggleMenu(false));
+        overlay.addEventListener('click', () => toggleMenu(false));
+
+        document.getElementById('nav-notice-btn').addEventListener('click', () => showPage(pages[0]));
+        document.getElementById('nav-trash-btn').addEventListener('click', () => showPage(pages[1]));
+        document.getElementById('nav-notify-btn').addEventListener('click', () => showPage(pages[2]));
+
+        document.querySelectorAll('.back-to-map-btn').forEach(btn => {
+            btn.addEventListener('click', returnToMap);
+        });
+
+        window.addEventListener('DOMContentLoaded', initMap);
+        window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
+    </script>
+
+    <script type="module" src="./trash-list.js"></script>
+
+</body>
+</html>
+
+
+
+==================================================
+FILE: app\trash-list.js
+==================================================
+
+
+import { initializeApp, getApp, getApps } from "firebase/app";
+import { getDataConnect } from "firebase/data-connect";
+import {
+    connectorConfig,
+    listGarbagePosts
+} from "../src/dataconnect-generated/esm/index.esm.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCYDC_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
+    authDomain: "beach-cleanup-14fd4.firebaseapp.com",
+    projectId: "beach-cleanup-14fd4",
+    storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
+    messagingSenderId: "415491442995",
+    appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
+};
+
+const app = getApps().length
+    ? getApp()
+    : initializeApp(firebaseConfig);
+
+const dataConnect = getDataConnect(app, connectorConfig);
+const trashList = document.getElementById("trash-list");
+
+/**
+ * HTMLに表示する文字列をエスケープする
+ */
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+/**
+ * 日時を日本語形式にする
+ */
+
+
+/**
+ * 日時を日本語形式にする
+ */
+function formatDate(value) {
+    if (!value) return "日時不明";
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+        ? "日時不明"
+        : date.toLocaleString("ja-JP");
+}
+
+
+/**
+ * 投稿日時から経過時間を計算する
+ */
+function formatElapsedTime(postedAt) {
+    if (!postedAt) return "日時不明";
+
+    const postedDate = new Date(postedAt);
+
+    if (Number.isNaN(postedDate.getTime())) {
+        return "日時不明";
+    }
+
+    const elapsed = Math.max(0, Date.now() - postedDate.getTime());
+
+    const minutes = Math.floor(elapsed / 60000);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+
+    if (days > 0) {
+        return `${days}日${hours % 24}時間`;
+    }
+
+    if (hours > 0) {
+        return `${hours}時間${minutes % 60}分`;
+    }
+
+    return `${minutes}分`;
+}
+
+/**
+ * 表示中の経過時間を更新する
+ */
+function updateElapsedTimes() {
+    document.querySelectorAll(".elapsed-time").forEach(element => {
+        element.textContent = formatElapsedTime(
+            element.dataset.postedAt
+        );
+    });
+}
+
+
+/**
+ * ごみ投稿一覧を表示する
+ */
+async function loadTrashPosts() {
+    if (!trashList) {
+        console.error("trash-list 要素が見つかりません。");
+        return;
+    }
+
+    trashList.innerHTML =
+        '<p class="text-slate-600">投稿を読み込んでいます...</p>';
+
+    try {
+        const result = await listGarbagePosts(dataConnect);
+        const posts = result.data?.garbagePosts ?? [];
+
+        if (posts.length === 0) {
+            trashList.innerHTML =
+                '<p class="text-slate-600">投稿はまだありません。</p>';
+            return;
+        }
+
+        posts.sort((a, b) =>
+            new Date(b.postedAt ?? 0) - new Date(a.postedAt ?? 0)
+        );
+
+        trashList.innerHTML = posts.map(post => {
+            const photo = post.photoUrl
+                ? `
+                    <img
+                        src="${escapeHtml(post.photoUrl)}"
+                        alt="投稿されたごみの写真"
+                        class="w-36 h-28 object-cover rounded border"
+                        loading="lazy"
+                    >
+                `
+                : `
+                    <div class="w-36 h-28 bg-slate-200
+                                flex items-center justify-center
+                                rounded text-slate-600">
+                        写真なし
+                    </div>
+                `;
+
+            return `
+                <article class="flex flex-col sm:flex-row gap-4
+                                pb-6 border-b border-slate-300">
+
+                    <div class="shrink-0">
+                        ${photo}
+                    </div>
+
+                    <div class="flex-1 min-w-0 space-y-2 text-white">
+                        <p>
+                            <strong>撮影日時：</strong>
+                            ${escapeHtml(formatDate(post.postedAt))}
+                        </p>
+
+                        <p>
+                            <strong>経過時間：</strong>
+                          <span
+                            class="elapsed-time"
+                            data-posted-at="${escapeHtml(post.postedAt ?? "")}"
+                          >
+                          ${escapeHtml(formatElapsedTime(post.postedAt))}
+                         </span>
+                        
+                        </p>
+
+                        <p>
+                            <strong>投稿者：</strong>
+                            ${escapeHtml(post.user?.displayName || "投稿者不明")}
+                        </p>
+
+                        <p class="break-words">
+                            <strong>コメント：</strong>
+                            ${escapeHtml(post.comment || "コメントなし")}
+                        </p>
+
+                        <p>
+                            <strong>回収状況：</strong>
+                            ${escapeHtml(post.collectionStatus || "未設定")}
+                        </p>
+
+                        <p>
+                            <strong>緯度：</strong>
+                            ${escapeHtml(post.latitude)}
+                            /
+                            <strong>経度：</strong>
+                            ${escapeHtml(post.longitude)}
+                        </p>
+                    </div>
+                </article>
+            `;
+        }).join("");
+
+        updateElapsedTimes();
+
+    } catch (error) {
+        console.error("投稿一覧の取得に失敗しました:", error);
+
+        trashList.innerHTML = `
+            <p class="text-red-600">
+                投稿を読み込めませんでした。
+                F12のConsoleを確認してください。
+            </p>
+        `;
+    }
+}
+
+/**
+ * ごみ投稿用アイコンを作成する
+ * ごみ集積場所のマーカーには影響しない
+ */
+const garbageIcon = L.divIcon({
+    className: "garbage-post-icon",
+    html: `
+        <div style="
+            width: 38px;
+            height: 38px;
+            background: #ffffff;
+            border: 3px solid #f97316;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        ">
+            <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-label="ごみ袋"
+                role="img"
+            >
+                <path
+                    d="M9 4 L15 4 L17 7
+                       L19 19
+                       Q19 21 17 21
+                       L7 21
+                       Q5 21 5 19
+                       L7 7 Z"
+                    fill="#fb923c"
+                    stroke="#ea580c"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                />
+                <path
+                    d="M9 4 Q12 7 15 4"
+                    fill="none"
+                    stroke="#ea580c"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                />
+                <path
+                    d="M9 11 L15 11"
+                    stroke="#ffffff"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                />
+            </svg>
+        </div>
+    `,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+    popupAnchor: [0, -19]
+});
+
+/**
+ * 地図上にごみ投稿を表示する
+ * index.html から window.loadGarbagePostsOnMap(map) で呼び出す
+ */
+async function loadGarbagePostsOnMap(map) {
+    if (!map) {
+        console.error("地図オブジェクトが渡されていません。");
+        return;
+    }
+
+    try {
+        const result = await listGarbagePosts(dataConnect);
+        const posts = result.data?.garbagePosts ?? [];
+
+        let displayedCount = 0;
+
+        posts.forEach(post => {
+            const lat = Number(post.latitude);
+            const lng = Number(post.longitude);
+
+            if (
+                !Number.isFinite(lat) ||
+                !Number.isFinite(lng) ||
+                lat < -90 ||
+                lat > 90 ||
+                lng < -180 ||
+                lng > 180
+            ) {
+                console.warn("座標が不正な投稿をスキップしました:", post);
+                return;
+            }
+
+            
+            const marker = L.marker([lat, lng], {
+                icon: garbageIcon
+            });
+
+            const popupContent = document.createElement("div");
+            popupContent.style.minWidth = "180px";
+
+            const title = document.createElement("strong");
+            title.textContent = "ごみ投稿";
+            popupContent.appendChild(title);
+
+            const date = document.createElement("p");
+            date.textContent = `撮影日時：${formatDate(post.postedAt)}`;
+            popupContent.appendChild(date);
+
+            const elapsed = document.createElement("p");
+            elapsed.className = "elapsed-time";
+            elapsed.dataset.postedAt = post.postedAt ?? "";
+            elapsed.textContent = formatElapsedTime(post.postedAt);
+            popupContent.appendChild(elapsed);
+
+            const poster = document.createElement("p");
+            poster.textContent = `投稿者：${post.user?.displayName || "投稿者不明"}`;
+            popupContent.appendChild(poster);
+
+            const comment = document.createElement("p");
+            comment.textContent = `コメント：${post.comment || "コメントなし"}`;
+            popupContent.appendChild(comment);
+
+            const status = document.createElement("p");
+            status.textContent = `回収状況：${post.collectionStatus || "未設定"}`;
+            popupContent.appendChild(status);
+
+            if (post.photoUrl) {
+                const photo = document.createElement("img");
+                photo.src = post.photoUrl;
+                photo.alt = "投稿されたごみの写真";
+                photo.style.display = "block";
+                photo.style.maxWidth = "200px";
+                photo.style.maxHeight = "150px";
+                photo.style.marginTop = "8px";
+                photo.style.borderRadius = "6px";
+                photo.style.objectFit = "cover";
+                popupContent.appendChild(photo);
+            }
+
+            const collectButton = document.createElement("button");
+            collectButton.textContent = "回収する";
+            collectButton.type = "button";
+            collectButton.style.display = "block";
+            collectButton.style.width = "100%";
+            collectButton.style.marginTop = "12px";
+            collectButton.style.padding = "10px";
+            collectButton.style.backgroundColor = "#059669";
+            collectButton.style.color = "#ffffff";
+            collectButton.style.border = "none";
+            collectButton.style.borderRadius = "8px";
+            collectButton.style.cursor = "pointer";
+            collectButton.style.fontWeight = "bold";
+
+            collectButton.addEventListener("click", () => {
+                alert("ユーザー情報を取得できませんでした");
+            });
+
+            popupContent.appendChild(collectButton);
+
+            marker.bindPopup(popupContent);
+            marker.addTo(map);
+
+            displayedCount++;
+        });
+
+        console.log(`地図に表示したごみ投稿：${displayedCount}件`);
+
+    } catch (error) {
+        console.error("地図上のごみ投稿取得に失敗しました:", error);
+    }
+}
+
+/**
+ * HTML側から呼び出せるようにする
+ */
+window.loadGarbagePostsOnMap = loadGarbagePostsOnMap;
+
+/**
+ * ごみ投稿一覧ボタン
+ */
+document.getElementById("nav-trash-btn")
+    ?.addEventListener("click", loadTrashPosts);
+
+
+/**
+ * 経過時間を1分ごとに更新
+ */
+setInterval(updateElapsedTimes, 60000);
+
+
+
+==================================================
+FILE: firebase.json
+==================================================
+
+{
+  "emulators": {
+    "dataconnect": {
+      "dataDir": "dataconnect/.dataconnect/pgliteData"
+    }
+  },
+  "dataconnect": {
+    "source": "dataconnect"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}
+
+
+
+==================================================
+FILE: index.html
+==================================================
+
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="refresh" content="0; url=/app/">
+  <title>海岸ごみ可視化システム</title>
+</head>
+<body>
+  <p><a href="/app/">地図画面を開く</a></p>
+</body>
+</html>
+
+
+
+==================================================
+FILE: package.json
+==================================================
+
+{
+  "name": "beach-cleanup",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@dataconnect/generated": "file:src/dataconnect-generated",
+    "firebase": "^12.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0"
+  }
+}
+
+
+
+==================================================
+FILE: src\dataconnect-generated\esm\index.esm.js
+==================================================
+
+import { queryRef, executeQuery, validateArgsWithOptions, mutationRef, executeMutation, validateArgs, makeMemoryCacheProvider } from 'firebase/data-connect';
+
+export const connectorConfig = {
+  connector: 'example',
+  service: 'beach-cleanup-server',
+  location: 'asia-northeast1'
+};
+export const dataConnectSettings = {
+  cacheSettings: {
+    cacheProvider: makeMemoryCacheProvider()
+  }
+};
+export const createUserRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateUser', inputVars);
+}
+createUserRef.operationName = 'CreateUser';
+
+export function createUser(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars);
+  return executeMutation(createUserRef(dcInstance, inputVars));
+}
+
+export const createGarbageCategoryRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateGarbageCategory', inputVars);
+}
+createGarbageCategoryRef.operationName = 'CreateGarbageCategory';
+
+export function createGarbageCategory(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createGarbageCategoryRef(dcInstance, inputVars));
+}
+
+export const createGarbagePostRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateGarbagePost', inputVars);
+}
+createGarbagePostRef.operationName = 'CreateGarbagePost';
+
+export function createGarbagePost(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createGarbagePostRef(dcInstance, inputVars));
+}
+
+export const deleteGarbagePostRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteGarbagePost', inputVars);
+}
+deleteGarbagePostRef.operationName = 'DeleteGarbagePost';
+
+export function deleteGarbagePost(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteGarbagePostRef(dcInstance, inputVars));
+}
+
+export const listUsersRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListUsers');
+}
+listUsersRef.operationName = 'ListUsers';
+
+export function listUsers(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listUsersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listGarbageCategoriesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbageCategories');
+}
+listGarbageCategoriesRef.operationName = 'ListGarbageCategories';
+
+export function listGarbageCategories(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbageCategoriesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listGarbagePostsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbagePosts');
+}
+listGarbagePostsRef.operationName = 'ListGarbagePosts';
+
+export function listGarbagePosts(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbagePostsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listGarbagePlacesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbagePlaces');
+}
+listGarbagePlacesRef.operationName = 'ListGarbagePlaces';
+
+export function listGarbagePlaces(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbagePlacesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listCollectionStatusesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListCollectionStatuses');
+}
+listCollectionStatusesRef.operationName = 'ListCollectionStatuses';
+
+export function listCollectionStatuses(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listCollectionStatusesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listGpsActivityRecordsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGpsActivityRecords');
+}
+listGpsActivityRecordsRef.operationName = 'ListGpsActivityRecords';
+
+export function listGpsActivityRecords(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGpsActivityRecordsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listAnnouncementsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListAnnouncements');
+}
+listAnnouncementsRef.operationName = 'ListAnnouncements';
+
+export function listAnnouncements(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listAnnouncementsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listNotificationsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListNotifications');
+}
+listNotificationsRef.operationName = 'ListNotifications';
+
+export function listNotifications(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listNotificationsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+export const listVolunteerRequestsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListVolunteerRequests');
+}
+listVolunteerRequestsRef.operationName = 'ListVolunteerRequests';
+
+export function listVolunteerRequests(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listVolunteerRequestsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+
+
+
+
+==================================================
+FILE: src\dataconnect-generated\index.cjs.js
+==================================================
+
+const { queryRef, executeQuery, validateArgsWithOptions, mutationRef, executeMutation, validateArgs, makeMemoryCacheProvider } = require('firebase/data-connect');
+
+const connectorConfig = {
+  connector: 'example',
+  service: 'beach-cleanup-server',
+  location: 'asia-northeast1'
+};
+exports.connectorConfig = connectorConfig;
+const dataConnectSettings = {
+  cacheSettings: {
+    cacheProvider: makeMemoryCacheProvider()
+  }
+};
+exports.dataConnectSettings = dataConnectSettings;
+
+const createUserRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateUser', inputVars);
+}
+createUserRef.operationName = 'CreateUser';
+exports.createUserRef = createUserRef;
+
+exports.createUser = function createUser(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars);
+  return executeMutation(createUserRef(dcInstance, inputVars));
+}
+;
+
+const createGarbageCategoryRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateGarbageCategory', inputVars);
+}
+createGarbageCategoryRef.operationName = 'CreateGarbageCategory';
+exports.createGarbageCategoryRef = createGarbageCategoryRef;
+
+exports.createGarbageCategory = function createGarbageCategory(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createGarbageCategoryRef(dcInstance, inputVars));
+}
+;
+
+const createGarbagePostRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateGarbagePost', inputVars);
+}
+createGarbagePostRef.operationName = 'CreateGarbagePost';
+exports.createGarbagePostRef = createGarbagePostRef;
+
+exports.createGarbagePost = function createGarbagePost(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createGarbagePostRef(dcInstance, inputVars));
+}
+;
+
+const deleteGarbagePostRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteGarbagePost', inputVars);
+}
+deleteGarbagePostRef.operationName = 'DeleteGarbagePost';
+exports.deleteGarbagePostRef = deleteGarbagePostRef;
+
+exports.deleteGarbagePost = function deleteGarbagePost(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteGarbagePostRef(dcInstance, inputVars));
+}
+;
+
+const listUsersRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListUsers');
+}
+listUsersRef.operationName = 'ListUsers';
+exports.listUsersRef = listUsersRef;
+
+exports.listUsers = function listUsers(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listUsersRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listGarbageCategoriesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbageCategories');
+}
+listGarbageCategoriesRef.operationName = 'ListGarbageCategories';
+exports.listGarbageCategoriesRef = listGarbageCategoriesRef;
+
+exports.listGarbageCategories = function listGarbageCategories(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbageCategoriesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listGarbagePostsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbagePosts');
+}
+listGarbagePostsRef.operationName = 'ListGarbagePosts';
+exports.listGarbagePostsRef = listGarbagePostsRef;
+
+exports.listGarbagePosts = function listGarbagePosts(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbagePostsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listGarbagePlacesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbagePlaces');
+}
+listGarbagePlacesRef.operationName = 'ListGarbagePlaces';
+exports.listGarbagePlacesRef = listGarbagePlacesRef;
+
+exports.listGarbagePlaces = function listGarbagePlaces(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbagePlacesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listCollectionStatusesRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListCollectionStatuses');
+}
+listCollectionStatusesRef.operationName = 'ListCollectionStatuses';
+exports.listCollectionStatusesRef = listCollectionStatusesRef;
+
+exports.listCollectionStatuses = function listCollectionStatuses(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listCollectionStatusesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listGpsActivityRecordsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGpsActivityRecords');
+}
+listGpsActivityRecordsRef.operationName = 'ListGpsActivityRecords';
+exports.listGpsActivityRecordsRef = listGpsActivityRecordsRef;
+
+exports.listGpsActivityRecords = function listGpsActivityRecords(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGpsActivityRecordsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listAnnouncementsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListAnnouncements');
+}
+listAnnouncementsRef.operationName = 'ListAnnouncements';
+exports.listAnnouncementsRef = listAnnouncementsRef;
+
+exports.listAnnouncements = function listAnnouncements(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listAnnouncementsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listNotificationsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListNotifications');
+}
+listNotificationsRef.operationName = 'ListNotifications';
+exports.listNotificationsRef = listNotificationsRef;
+
+exports.listNotifications = function listNotifications(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listNotificationsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+const listVolunteerRequestsRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListVolunteerRequests');
+}
+listVolunteerRequestsRef.operationName = 'ListVolunteerRequests';
+exports.listVolunteerRequestsRef = listVolunteerRequestsRef;
+
+exports.listVolunteerRequests = function listVolunteerRequests(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listVolunteerRequestsRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;
+
+
+
+==================================================
+FILE: vite.config.js
+==================================================
+
+import { defineConfig } from "vite";
+import { resolve, relative, extname } from "node:path";
+import { readdirSync } from "node:fs";
+
+const root = import.meta.dirname;
+
+function findHtmlFiles(dir) {
+  const files = [];
+
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = resolve(dir, entry.name);
+
+    if (entry.isDirectory()) {
+      files.push(...findHtmlFiles(fullPath));
+    } else if (entry.isFile() && extname(entry.name).toLowerCase() === ".html") {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
+const htmlFiles = [
+  resolve(root, "index.html"),
+  ...findHtmlFiles(resolve(root, "app")),
+  ...findHtmlFiles(resolve(root, "camera")),
+];
+
+const input = Object.fromEntries(
+  htmlFiles.map((file) => [
+    relative(root, file).replace(/\\/g, "/").replace(/\.html$/i, ""),
+    file,
+  ])
+);
+
+export default defineConfig({
+  publicDir: "public",
+  build: {
+    rollupOptions: {
+      input,
+    },
+  },
+});
+

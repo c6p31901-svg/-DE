@@ -58,6 +58,30 @@ export function deleteGarbagePost(dcOrVars, vars) {
   return executeMutation(deleteGarbagePostRef(dcInstance, inputVars));
 }
 
+export const markGarbagePostCollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePostCollected', inputVars);
+}
+markGarbagePostCollectedRef.operationName = 'MarkGarbagePostCollected';
+
+export function markGarbagePostCollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePostCollectedRef(dcInstance, inputVars));
+}
+
+export const markGarbagePostUncollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePostUncollected', inputVars);
+}
+markGarbagePostUncollectedRef.operationName = 'MarkGarbagePostUncollected';
+
+export function markGarbagePostUncollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePostUncollectedRef(dcInstance, inputVars));
+}
+
 export const listUsersRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
@@ -108,19 +132,6 @@ export function listGarbagePlaces(dcOrOptions, options) {
   
   const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
   return executeQuery(listGarbagePlacesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
-}
-
-export const listCollectionStatusesRef = (dc) => {
-  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
-  dcInstance._useGeneratedSdk();
-  return queryRef(dcInstance, 'ListCollectionStatuses');
-}
-listCollectionStatusesRef.operationName = 'ListCollectionStatuses';
-
-export function listCollectionStatuses(dcOrOptions, options) {
-  
-  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
-  return executeQuery(listCollectionStatusesRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 
 export const listGpsActivityRecordsRef = (dc) => {

@@ -16,11 +16,6 @@ export interface Announcement_Key {
   __typename?: 'Announcement_Key';
 }
 
-export interface CollectionStatus_Key {
-  collectionStatusId: UUIDString;
-  __typename?: 'CollectionStatus_Key';
-}
-
 export interface CreateGarbageCategoryData {
   garbageCategory_insert: GarbageCategory_Key;
 }
@@ -43,7 +38,6 @@ export interface CreateGarbagePostVariables {
   garbageSize?: string | null;
   hazardous?: boolean | null;
   aiResult?: string | null;
-  collectionStatus?: string | null;
 }
 
 export interface CreateUserData {
@@ -53,11 +47,9 @@ export interface CreateUserData {
 export interface CreateUserVariables {
   lineUserId?: string | null;
   displayName?: string | null;
-  userType?: string | null;
 }
 
 export interface DeleteGarbagePostData {
-  collectionStatus_deleteMany: number;
   notification_deleteMany: number;
   garbagePost_delete?: GarbagePost_Key | null;
 }
@@ -101,26 +93,6 @@ export interface ListAnnouncementsData {
   } & Announcement_Key)[];
 }
 
-export interface ListCollectionStatusesData {
-  collectionStatuses: ({
-    collectionStatusId: UUIDString;
-    post: {
-      postId: UUIDString;
-    } & GarbagePost_Key;
-    collector: {
-      userId: UUIDString;
-      displayName?: string | null;
-    } & User_Key;
-    collectedAt?: TimestampString | null;
-    collectionStatus?: string | null;
-    garbagePlace?: {
-      garbagePlaceId: UUIDString;
-      placeName?: string | null;
-    } & GarbagePlace_Key;
-    note?: string | null;
-  } & CollectionStatus_Key)[];
-}
-
 export interface ListGarbageCategoriesData {
   garbageCategories: ({
     categoryId: UUIDString;
@@ -132,6 +104,13 @@ export interface ListGarbageCategoriesData {
 export interface ListGarbagePlacesData {
   garbagePlaces: ({
     garbagePlaceId: UUIDString;
+    placer: {
+      userId: UUIDString;
+      displayName?: string | null;
+    } & User_Key;
+    collectionStatus: string;
+    placeAt: TimestampString;
+    note?: string | null;
     placeName?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -146,6 +125,10 @@ export interface ListGarbagePostsData {
       userId: UUIDString;
       displayName?: string | null;
     } & User_Key;
+    category?: {
+      categoryId: UUIDString;
+      categoryName: string;
+    } & GarbageCategory_Key;
     photoUrl?: string | null;
     latitude: number;
     longitude: number;
@@ -154,8 +137,13 @@ export interface ListGarbagePostsData {
     garbageSize?: string | null;
     hazardous?: boolean | null;
     aiResult?: string | null;
-    collectionStatus?: string | null;
+    collector?: {
+      userId: UUIDString;
+      displayName?: string | null;
+    } & User_Key;
     collectedAt?: TimestampString | null;
+    collectionStatus: string;
+    note?: string | null;
   } & GarbagePost_Key)[];
 }
 
@@ -193,7 +181,8 @@ export interface ListUsersData {
     lineUserId?: string | null;
     displayName?: string | null;
     userType?: string | null;
-    registeredAt?: TimestampString | null;
+    registeredAt: TimestampString;
+    firebaseUid?: string | null;
   } & User_Key)[];
 }
 
@@ -212,6 +201,23 @@ export interface ListVolunteerRequestsData {
     requestedAt: TimestampString;
     status?: string | null;
   } & VolunteerRequest_Key)[];
+}
+
+export interface MarkGarbagePostCollectedData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+
+export interface MarkGarbagePostCollectedVariables {
+  postId: UUIDString;
+  collectorId: UUIDString;
+}
+
+export interface MarkGarbagePostUncollectedData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+
+export interface MarkGarbagePostUncollectedVariables {
+  postId: UUIDString;
 }
 
 export interface Notification_Key {
@@ -277,6 +283,30 @@ export const deleteGarbagePostRef: DeleteGarbagePostRef;
 export function deleteGarbagePost(vars: DeleteGarbagePostVariables): MutationPromise<DeleteGarbagePostData, DeleteGarbagePostVariables>;
 export function deleteGarbagePost(dc: DataConnect, vars: DeleteGarbagePostVariables): MutationPromise<DeleteGarbagePostData, DeleteGarbagePostVariables>;
 
+interface MarkGarbagePostCollectedRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePostCollectedVariables): MutationRef<MarkGarbagePostCollectedData, MarkGarbagePostCollectedVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkGarbagePostCollectedVariables): MutationRef<MarkGarbagePostCollectedData, MarkGarbagePostCollectedVariables>;
+  operationName: string;
+}
+export const markGarbagePostCollectedRef: MarkGarbagePostCollectedRef;
+
+export function markGarbagePostCollected(vars: MarkGarbagePostCollectedVariables): MutationPromise<MarkGarbagePostCollectedData, MarkGarbagePostCollectedVariables>;
+export function markGarbagePostCollected(dc: DataConnect, vars: MarkGarbagePostCollectedVariables): MutationPromise<MarkGarbagePostCollectedData, MarkGarbagePostCollectedVariables>;
+
+interface MarkGarbagePostUncollectedRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePostUncollectedVariables): MutationRef<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkGarbagePostUncollectedVariables): MutationRef<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
+  operationName: string;
+}
+export const markGarbagePostUncollectedRef: MarkGarbagePostUncollectedRef;
+
+export function markGarbagePostUncollected(vars: MarkGarbagePostUncollectedVariables): MutationPromise<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
+export function markGarbagePostUncollected(dc: DataConnect, vars: MarkGarbagePostUncollectedVariables): MutationPromise<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
+
 interface ListUsersRef {
   /* Allow users to create refs without passing in DataConnect */
   (): QueryRef<ListUsersData, undefined>;
@@ -324,18 +354,6 @@ export const listGarbagePlacesRef: ListGarbagePlacesRef;
 
 export function listGarbagePlaces(options?: ExecuteQueryOptions): QueryPromise<ListGarbagePlacesData, undefined>;
 export function listGarbagePlaces(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListGarbagePlacesData, undefined>;
-
-interface ListCollectionStatusesRef {
-  /* Allow users to create refs without passing in DataConnect */
-  (): QueryRef<ListCollectionStatusesData, undefined>;
-  /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect): QueryRef<ListCollectionStatusesData, undefined>;
-  operationName: string;
-}
-export const listCollectionStatusesRef: ListCollectionStatusesRef;
-
-export function listCollectionStatuses(options?: ExecuteQueryOptions): QueryPromise<ListCollectionStatusesData, undefined>;
-export function listCollectionStatuses(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListCollectionStatusesData, undefined>;
 
 interface ListGpsActivityRecordsRef {
   /* Allow users to create refs without passing in DataConnect */

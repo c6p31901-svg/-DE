@@ -50,7 +50,9 @@ function formatDate(value) {
 
     return Number.isNaN(date.getTime())
         ? "日時不明"
-        : date.toLocaleString("ja-JP");
+        : date.toLocaleString("ja-JP", {
+            timeZone: "Asia/Tokyo"
+        });
 }
 
 

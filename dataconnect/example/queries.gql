@@ -1,13 +1,24 @@
+# ==========================================
+# ユーザー一覧
+# 管理者2名のみ取得可能
+# ==========================================
 
-query ListUsers @auth(level: PUBLIC) {
+query ListUsers
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
   users {
     userId
     lineUserId
     displayName
     userType
     registeredAt
+    firebaseUid
   }
 }
+
+
+# ==========================================
+# ゴミカテゴリ一覧
+# ==========================================
 
 query ListGarbageCategories @auth(level: PUBLIC) {
   garbageCategories {
@@ -17,13 +28,26 @@ query ListGarbageCategories @auth(level: PUBLIC) {
   }
 }
 
+
+# ==========================================
+# ゴミ投稿一覧
+# 回収状況はgarbage_postsから取得
+# ==========================================
+
 query ListGarbagePosts @auth(level: PUBLIC) {
   garbagePosts {
     postId
+
     user {
       userId
       displayName
     }
+
+    category {
+      categoryId
+      categoryName
+    }
+
     photoUrl
     latitude
     longitude
@@ -32,14 +56,35 @@ query ListGarbagePosts @auth(level: PUBLIC) {
     garbageSize
     hazardous
     aiResult
-    collectionStatus
+
+    collector {
+      userId
+      displayName
+    }
+
     collectedAt
+    collectionStatus
+    note
   }
 }
+
+
+# ==========================================
+# ゴミ置き場一覧
+# ==========================================
 
 query ListGarbagePlaces @auth(level: PUBLIC) {
   garbagePlaces {
     garbagePlaceId
+
+    placer {
+      userId
+      displayName
+    }
+
+    collectionStatus
+    placeAt
+    note
     placeName
     latitude
     longitude
@@ -47,46 +92,40 @@ query ListGarbagePlaces @auth(level: PUBLIC) {
   }
 }
 
-query ListCollectionStatuses @auth(level: PUBLIC) {
-  collectionStatuses {
-    collectionStatusId
-    post {
-      postId
-    }
-    collector {
-      userId
-      displayName
-    }
-    collectedAt
-    collectionStatus
-    garbagePlace {
-      garbagePlaceId
-      placeName
-    }
-    note
-  }
-}
+
+# ==========================================
+# GPS活動記録一覧
+# ==========================================
 
 query ListGpsActivityRecords @auth(level: PUBLIC) {
   gpsActivityRecords {
     activityRecordId
+
     user {
       userId
       displayName
     }
+
     latitude
     longitude
     recordedAt
   }
 }
 
+
+# ==========================================
+# お知らせ一覧
+# ==========================================
+
 query ListAnnouncements @auth(level: PUBLIC) {
   announcements {
     announcementId
+
     creator {
       userId
       displayName
     }
+
     title
     body
     announcementType
@@ -95,32 +134,48 @@ query ListAnnouncements @auth(level: PUBLIC) {
   }
 }
 
+
+# ==========================================
+# 通知一覧
+# ==========================================
+
 query ListNotifications @auth(level: PUBLIC) {
   notifications {
     notificationId
+
     user {
       userId
       displayName
     }
+
     post {
       postId
     }
+
     notificationContent
     notifiedAt
   }
 }
 
+
+# ==========================================
+# ボランティア依頼一覧
+# ==========================================
+
 query ListVolunteerRequests @auth(level: PUBLIC) {
   volunteerRequests {
     requestId
+
     requester {
       userId
       displayName
     }
+
     targetUser {
       userId
       displayName
     }
+
     requestContent
     requestedAt
     status
