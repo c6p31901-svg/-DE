@@ -3,7 +3,6 @@ import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDataConnect } from "firebase/data-connect";
 import {
   connectorConfig,
-  createUser,
   createGarbagePost
 } from "../src/dataconnect-generated/esm/index.esm.js";
 
@@ -27,52 +26,29 @@ const preview = document.getElementById("preview");
 const sendButton = document.getElementById("sendButton");
 const status = document.getElementById("status");
 
-
 const startCameraButton = document.getElementById("startCamera");
 const captureButton = document.getElementById("captureButton");
 const retakeButton = document.getElementById("retakeButton");
 
-let compressedDataUrl = null;
-let cameraStream = null;
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getDataConnect } from "firebase/data-connect";
-import {
-  connectorConfig,
-  createGarbagePost
-} from "../src/dataconnect-generated/esm/index.esm.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDCU_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
-  authDomain: "beach-cleanup-14fd4.firebaseapp.com",
-  projectId: "beach-cleanup-14fd4",
-  storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
-  messagingSenderId: "415491442995",
-  appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
-};
-
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const dataConnect = getDataConnect(app, connectorConfig);
-
-// HTML要素
-const preview = document.getElementById("preview");
-const sendButton = document.getElementById("sendButton");
-const status = document.getElementById("status");
-const startCameraButton = document.getElementById("startCamera");
-const captureButton = document.getElementById("captureButton");
-const retakeButton = document.getElementById("retakeButton");
 const cameraVideo = document.getElementById("cameraVideo");
 const cameraContainer = document.getElementById("cameraContainer");
 const captureCanvas = document.getElementById("captureCanvas");
 const cameraApp = document.getElementById("cameraApp");
-const loginButton = document.getElementById("lineLoginButton");
+
+// LINEログイン関連（現在は使用しない）
+// const loginButton = document.getElementById("lineLoginButton");
+// let currentUser = null;
+// let dataConnectUserId = null;
 
 let compressedDataUrl = null;
 let cameraStream = null;
-let currentUser = null;
-let dataConnectUserId = null;
 
-// サーバー側でLINE IDトークンを検証し、ログイン済みセッションを確認する。
-// 未ログインなら /auth/line に移動し、LINE認証を開始する。
+
+// ======================================
+// LINEログイン処理（現在は無効）
+// ======================================
+
+/*
 async function initializeLogin() {
   try {
     status.textContent = "LINEログインを確認しています…";
@@ -100,11 +76,9 @@ async function initializeLogin() {
       return;
     }
 
-    // dataConnectUserIdは、サーバー側でLINEユーザーIDと照合して
-    // 取得したData Connect上のユーザー行IDであること。
     if (!result.dataConnectUserId) {
       throw new Error(
-        "データベースのユーザー情報が取得できません。サーバー側のユーザー照合処理を確認してください。"
+        "データベースのユーザー情報が取得できません。"
       );
     }
 
@@ -112,34 +86,41 @@ async function initializeLogin() {
     dataConnectUserId = result.dataConnectUserId;
 
     cameraApp.style.display = "block";
-    status.textContent = `${currentUser.displayName || "ユーザー"} さん、ログインしました。撮影できます。`;
+    status.textContent = "ログインしました。撮影できます。";
 
   } catch (error) {
     console.error("LINEログイン確認エラー:", error);
-    status.textContent = `ログイン処理に失敗しました：${error.message}`;
-
-    if (loginButton) {
-      loginButton.style.display = "block";
-    }
+    status.textContent =
+      `ログイン処理に失敗しました：${error.message}`;
   }
 }
+*/
 
-// LINEログインを手動で再試行する（自動ログインできない環境向け）
+
+// LINEログインボタンの処理（現在は無効）
+
+/*
 if (loginButton) {
   loginButton.addEventListener("click", () => {
     location.href = "/auth/line?mode=fallback";
   });
 }
+*/
 
+
+// ======================================
 // カメラを起動する
+// ======================================
+
 async function startCamera() {
   try {
-    if (!currentUser || !dataConnectUserId) {
-      throw new Error("ログイン状態を確認できません。ページを再読み込みしてください。");
-    }
+
+    // LINEログイン確認は行わない
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("このブラウザではカメラを利用できません。HTTPSで開いてください。");
+      throw new Error(
+        "このブラウザではカメラを利用できません。HTTPSで開いてください。"
+      );
     }
 
     cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -159,16 +140,22 @@ async function startCamera() {
     startCameraButton.style.display = "none";
     retakeButton.style.display = "none";
 
-    status.textContent = "撮影する対象物を枠内に収めてください。";
+    status.textContent = "撮影する対象物を画面に映してください。";
 
   } catch (error) {
     console.error("カメラ起動エラー:", error);
-    status.textContent = error.message || "カメラを起動できませんでした。";
+    status.textContent =
+      error.message || "カメラを起動できませんでした。";
   }
 }
 
+
+// ======================================
 // カメラを停止する
+// ======================================
+
 function stopCamera() {
+
   if (cameraStream) {
     cameraStream.getTracks().forEach(track => track.stop());
     cameraStream = null;
@@ -177,8 +164,13 @@ function stopCamera() {
   cameraVideo.srcObject = null;
 }
 
-// 撮影する
+
+// ======================================
+// 写真を撮影する
+// ======================================
+
 function capturePhoto() {
+
   if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
     status.textContent = "カメラ映像を取得できません。";
     return;
@@ -187,7 +179,10 @@ function capturePhoto() {
   const width = cameraVideo.videoWidth;
   const height = cameraVideo.videoHeight;
 
-  // 映像の中央を正方形に切り出す
+
+  /*
+  // 映像の中央を正方形に切り出す処理（現在は無効）
+
   const cropSize = Math.min(width, height);
   const sx = (width - cropSize) / 2;
   const sy = (height - cropSize) / 2;
@@ -203,15 +198,38 @@ function capturePhoto() {
     sx, sy, cropSize, cropSize,
     0, 0, outputSize, outputSize
   );
+  */
+
+
+  // カメラ映像全体を保存する
+
+  captureCanvas.width = width;
+  captureCanvas.height = height;
+
+  const context = captureCanvas.getContext("2d");
+
+  context.drawImage(
+    cameraVideo,
+    0, 0, width, height
+  );
+
 
   // JPEG形式に変換
-  compressedDataUrl = captureCanvas.toDataURL("image/jpeg", 0.8);
+
+  compressedDataUrl = captureCanvas.toDataURL(
+    "image/jpeg",
+    0.8
+  );
+
 
   // プレビュー表示
+
   preview.src = compressedDataUrl;
   preview.style.display = "block";
 
+
   // 撮影後はカメラを停止
+
   stopCamera();
 
   cameraContainer.style.display = "none";
@@ -222,62 +240,115 @@ function capturePhoto() {
   status.textContent = "写真を準備しました。";
 }
 
+
+// ======================================
 // イベント登録
+// ======================================
+
 startCameraButton.addEventListener("click", startCamera);
+
 captureButton.addEventListener("click", capturePhoto);
 
+
+// ======================================
 // 撮り直し
+// ======================================
+
 retakeButton.addEventListener("click", () => {
+
   compressedDataUrl = null;
+
   preview.removeAttribute("src");
   preview.style.display = "none";
+
   startCamera();
+
 });
 
+
+// ======================================
 // 現在地を取得する
+// ======================================
+
 function getCurrentPosition() {
+
   return new Promise((resolve, reject) => {
+
     if (!navigator.geolocation) {
-      reject(new Error("このブラウザでは位置情報を利用できません。"));
+      reject(
+        new Error("このブラウザでは位置情報を利用できません。")
+      );
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
+
       position => resolve(position.coords),
+
       error => {
+
         if (error.code === error.PERMISSION_DENIED) {
-          reject(new Error("位置情報の利用を許可してください。"));
+          reject(
+            new Error("位置情報の利用を許可してください。")
+          );
+
         } else if (error.code === error.TIMEOUT) {
-          reject(new Error("位置情報の取得がタイムアウトしました。"));
+          reject(
+            new Error("位置情報の取得がタイムアウトしました。")
+          );
+
         } else {
-          reject(new Error("位置情報を取得できませんでした。"));
+          reject(
+            new Error("位置情報を取得できませんでした。")
+          );
         }
+
       },
+
       {
         enableHighAccuracy: true,
         timeout: 15000
       }
+
     );
+
   });
+
 }
 
+
+// ======================================
 // 写真・大きさ・位置情報を保存する
+// ======================================
+
 sendButton.addEventListener("click", async () => {
+
   if (sendButton.disabled) return;
 
   sendButton.disabled = true;
 
   try {
-    if (!currentUser || !dataConnectUserId) {
-      throw new Error("ログイン情報がありません。ページを再読み込みしてください。");
-    }
 
-    // 写真が選択されているか確認
+    /*
+    // LINEログイン情報の確認（現在は無効）
+
+    if (!currentUser || !dataConnectUserId) {
+      throw new Error(
+        "ログイン情報がありません。ページを再読み込みしてください。"
+      );
+    }
+    */
+
+
+    // 写真が撮影されているか確認
+
     if (!compressedDataUrl) {
       throw new Error("先に写真を撮影してください。");
     }
 
+
     // 対象物の大きさを取得
+
     const sizeInput = document.querySelector(
       'input[name="objectSize"]:checked'
     );
@@ -288,13 +359,21 @@ sendButton.addEventListener("click", async () => {
 
     const selectedSize = sizeInput.value;
 
+
     // 現在地を取得
+
     status.textContent = "位置情報を取得しています…";
 
     const coords = await getCurrentPosition();
 
-    // LINEログイン済みユーザーに紐付けて投稿する
+
+    // データベースに写真を保存
+
     status.textContent = "写真を保存しています…";
+
+
+    /*
+    // LINEログインユーザーに紐付けて投稿する処理
 
     const postResult = await createGarbagePost(dataConnect, {
       userId: dataConnectUserId,
@@ -305,15 +384,17 @@ sendButton.addEventListener("click", async () => {
       collectionStatus: "未回収"
     });
 
-    // 投稿IDを取得
     const postId = postResult.data.garbagePost_insert.postId;
 
-    // 投稿保存成功
     status.textContent = "投稿を保存できました。投稿ID：" + postId;
+    */
+
 
     // AI判定（今後実装する部分）
 
+
     // 入力内容をリセット
+
     compressedDataUrl = null;
 
     preview.removeAttribute("src");
@@ -332,7 +413,9 @@ sendButton.addEventListener("click", async () => {
       input.checked = false;
     });
 
+
   } catch (error) {
+
     console.error("投稿保存エラー:", error);
 
     status.textContent =
@@ -340,10 +423,18 @@ sendButton.addEventListener("click", async () => {
       (error.message || "原因不明のエラー");
 
   } finally {
+
     sendButton.disabled = false;
+
   }
+
 });
 
-// ページ読み込み時にログイン状態を確認する
-cameraApp.style.display = "none";
-initializeLogin();
+
+// ======================================
+// ページ読み込み時の処理
+// ======================================
+
+// LINEログインを行わず、直接カメラ画面を表示する
+
+cameraApp.style.display = "block";
