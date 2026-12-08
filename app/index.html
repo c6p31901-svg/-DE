@@ -133,6 +133,32 @@
     <!-- 🗺️ 地図エリア -->
     <div id="leaflet-map" class="absolute inset-0 z-0" aria-label="インタラクティブマップ"></div>
 
+    <!-- ⏱️ タイムスライダーパネル（左下） -->
+    <div id="time-slider-panel" class="absolute bottom-6 left-6 right-16 max-w-md z-10 bg-slate-900/90 backdrop-blur-md px-4 py-3 rounded-2xl border border-slate-700 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2">
+                <i class="fa-regular fa-clock text-cyan-400 text-sm"></i>
+                <span class="text-xs font-bold text-slate-100">時系列フィルター</span>
+                <span id="time-slider-label" class="text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">全期間</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="time-slider-count" class="text-[11px] text-slate-300 font-medium"></span>
+                <button id="time-slider-play-btn" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-600 transition">
+                    ▶ 再生
+                </button>
+            </div>
+        </div>
+        <input id="time-slider-input" type="range" min="0" max="4" step="1" value="4" aria-label="表示期間スライダー" class="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 select-none">
+            <span>24h以内</span>
+            <span>3日以内</span>
+            <span>7日以内</span>
+            <span>14日以内</span>
+            <span>全期間</span>
+        </div>
+        <div id="time-slider-cutoff" class="text-[10px] text-slate-400 mt-1 text-right">すべての投稿データを表示中</div>
+    </div>
+
     <!-- ☰ ハンバーガーボタン & GPSステータス -->
     <div class="absolute top-6 left-6 z-10 flex items-center gap-3">
         <button id="menu-open-btn" aria-label="メニューを開く" class="hamburger-btn">
@@ -273,8 +299,89 @@
             { latitude: 35.31650, longitude: 139.39850, postedAt: new Date(Date.now() - 1200000).toISOString(), comment: '危険物：注射器・ガラス片あり', collectionStatus: '未回収', user: { displayName: 'パトロール隊' } }
         ];
 
+        let latestRawPosts = [];
+        let timePlayTimer = null;
+        const TIME_FILTER_STEPS = [
+            { label: '24時間以内', hours: 24 },
+            { label: '3日以内', hours: 24 * 3 },
+            { label: '7日以内', hours: 24 * 7 },
+            { label: '14日以内', hours: 24 * 14 },
+            { label: '全期間', hours: null }
+        ];
+
+        function filterPostsByTimeSlider(posts) {
+            const sliderEl = document.getElementById('time-slider-input');
+            const labelEl = document.getElementById('time-slider-label');
+            const countEl = document.getElementById('time-slider-count');
+            const cutoffEl = document.getElementById('time-slider-cutoff');
+
+            const stepIndex = sliderEl ? Number(sliderEl.value) : 4;
+            const step = TIME_FILTER_STEPS[stepIndex] || TIME_FILTER_STEPS[4];
+
+            let filtered = posts;
+            if (step.hours !== null) {
+                const cutoffMs = Date.now() - step.hours * 60 * 60 * 1000;
+                filtered = posts.filter(p => {
+                    if (!p.postedAt) return false;
+                    const t = new Date(p.postedAt).getTime();
+                    return !Number.isNaN(t) && t >= cutoffMs;
+                });
+                if (cutoffEl) {
+                    const d = new Date(cutoffMs);
+                    const formatted = d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    cutoffEl.textContent = formatted + ' 以降の投稿を表示';
+                }
+            } else if (cutoffEl) {
+                cutoffEl.textContent = 'すべての投稿データを表示中';
+            }
+
+            if (labelEl) labelEl.textContent = step.label;
+            if (countEl) countEl.textContent = '表示: ' + filtered.length + ' / ' + posts.length + '件';
+            return filtered;
+        }
+
+        function setupTimeSliderControls() {
+            const sliderEl = document.getElementById('time-slider-input');
+            const playBtn = document.getElementById('time-slider-play-btn');
+            if (!sliderEl || sliderEl.dataset.bound) return;
+            sliderEl.dataset.bound = 'true';
+
+            sliderEl.addEventListener('input', () => {
+                renderDatabaseHeatmap(latestRawPosts);
+            });
+
+            if (playBtn) {
+                playBtn.addEventListener('click', () => {
+                    if (timePlayTimer) {
+                        clearInterval(timePlayTimer);
+                        timePlayTimer = null;
+                        playBtn.textContent = '▶ 再生';
+                        return;
+                    }
+                    playBtn.textContent = '⏹ 停止';
+                    sliderEl.value = '0';
+                    renderDatabaseHeatmap(latestRawPosts);
+
+                    timePlayTimer = setInterval(() => {
+                        const next = Number(sliderEl.value) + 1;
+                        if (next >= TIME_FILTER_STEPS.length) {
+                            clearInterval(timePlayTimer);
+                            timePlayTimer = null;
+                            playBtn.textContent = '▶ 再生';
+                            return;
+                        }
+                        sliderEl.value = String(next);
+                        renderDatabaseHeatmap(latestRawPosts);
+                    }, 1200);
+                });
+            }
+        }
+
         // ⚡ 超軽量クラスタリング＆エリア色分け
-        function renderDatabaseHeatmap(posts) {
+        function renderDatabaseHeatmap(rawPosts) {
+            latestRawPosts = Array.isArray(rawPosts) ? rawPosts : [];
+            setupTimeSliderControls();
+            const posts = filterPostsByTimeSlider(latestRawPosts);
             if (!map || !heatmapZoneLayerGroup) return;
 
             heatmapZoneLayerGroup.clearLayers();
@@ -445,8 +552,8 @@
         // 🔄 本番 Firebase Data Connect (SQL Connect) から直接データを取得する
         async function fetchGarbagePostsFromDataConnect() {
             const sdkUrl = location.hostname === 'beach-cleanup-14fd4.web.app'
-                ? "/assets/index.esm-DT7gI91q.js"
-                : "https://beach-cleanup-14fd4.web.app/assets/index.esm-DT7gI91q.js";
+                ? "/assets/index.esm-B9HenvrP.js"
+                : "https://beach-cleanup-14fd4.web.app/assets/index.esm-B9HenvrP.js";
             const sdk = await import(sdkUrl);
             const firebaseConfig = {
                 apiKey: "AIzaSyCYDC_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
@@ -456,9 +563,10 @@
                 messagingSenderId: "415491442995",
                 appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
             };
-            const app = sdk.s().length ? sdk.o() : sdk.c(firebaseConfig);
-            const dc = sdk.a(app, sdk.t);
-            const res = await sdk.i(dc);
+            let app;
+            try { app = sdk.m(); } catch (_) { app = sdk.g(firebaseConfig); }
+            const dc = sdk.l(app, sdk.t);
+            const res = await sdk.a(dc);
             return res.data?.garbagePosts ?? [];
         }
 
