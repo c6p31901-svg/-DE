@@ -36,9 +36,9 @@ const captureCanvas = document.getElementById("captureCanvas");
 const cameraApp = document.getElementById("cameraApp");
 
 // LINEログイン関連（現在は使用しない）
-// const loginButton = document.getElementById("lineLoginButton");
-// let currentUser = null;
-// let dataConnectUserId = null;
+const loginButton = document.getElementById("lineLoginButton");
+let currentUser = null;
+let dataConnectUserId = null;
 
 let compressedDataUrl = null;
 let cameraStream = null;
@@ -48,7 +48,7 @@ let cameraStream = null;
 // LINEログイン処理（現在は無効）
 // ======================================
 
-/*
+
 async function initializeLogin() {
   try {
     status.textContent = "LINEログインを確認しています…";
@@ -94,18 +94,18 @@ async function initializeLogin() {
       `ログイン処理に失敗しました：${error.message}`;
   }
 }
-*/
+
 
 
 // LINEログインボタンの処理（現在は無効）
 
-/*
+
 if (loginButton) {
   loginButton.addEventListener("click", () => {
     location.href = "/auth/line?mode=fallback";
   });
 }
-*/
+
 
 
 // ======================================
@@ -180,8 +180,8 @@ function capturePhoto() {
   const height = cameraVideo.videoHeight;
 
 
-  /*
-  // 映像の中央を正方形に切り出す処理（現在は無効）
+  
+  // 映像の中央を正方形に切り出す処理
 
   const cropSize = Math.min(width, height);
   const sx = (width - cropSize) / 2;
@@ -198,7 +198,7 @@ function capturePhoto() {
     sx, sy, cropSize, cropSize,
     0, 0, outputSize, outputSize
   );
-  */
+  
 
 
   // カメラ映像全体を保存する
@@ -329,15 +329,15 @@ sendButton.addEventListener("click", async () => {
 
   try {
 
-    /*
-    // LINEログイン情報の確認（現在は無効）
+    
+    // LINEログイン情報の確認
 
     if (!currentUser || !dataConnectUserId) {
       throw new Error(
         "ログイン情報がありません。ページを再読み込みしてください。"
       );
     }
-    */
+    
 
 
     // 写真が撮影されているか確認
@@ -372,7 +372,7 @@ sendButton.addEventListener("click", async () => {
     status.textContent = "写真を保存しています…";
 
 
-    /*
+    
     // LINEログインユーザーに紐付けて投稿する処理
 
     const postResult = await createGarbagePost(dataConnect, {
@@ -387,7 +387,7 @@ sendButton.addEventListener("click", async () => {
     const postId = postResult.data.garbagePost_insert.postId;
 
     status.textContent = "投稿を保存できました。投稿ID：" + postId;
-    */
+    
 
 
     // AI判定（今後実装する部分）
