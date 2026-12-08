@@ -103,7 +103,7 @@ button:disabled {
     object-fit: contain;
 }
 
-/* 撮影ガイド枠（現在は使用しない）
+
 .camera-guide {
     position: absolute;
     width: 65%;
@@ -116,7 +116,7 @@ button:disabled {
     pointer-events: none;
     box-sizing: border-box;
 }
-*/
+
 
 #preview {
     width: 100%;
@@ -130,7 +130,7 @@ button:disabled {
     margin-top: 10px;
 }
 
-/* LINEログインボタンのスタイル（現在は使用しない）
+
 #lineLoginButton {
     margin-top: 12px;
     background: #06C755;
@@ -138,4 +138,4 @@ button:disabled {
     border: none;
     border-radius: 8px;
 }
-*/
+
