@@ -62,13 +62,13 @@
           <div class="panel-heading"><div><h3>投稿マップ</h3><p></p></div><button class="text-button" data-goto="reports"><!--文字を入れる--></button></div>
           <div class="post-map-shell">
             <!-- index (1)(1).html のLeaflet地図を投稿マップ内に表示 -->
-            <div id="post-map" class="post-map" role="application" aria-label="湘南・三浦海岸の投稿マップ"></div>
-            <div class="map-legend post-map-legend">
-              <span><i class="legend-dot yellow-dot"></i>ごみ量：中</span>
-              <span><i class="legend-dot red-dot"></i>ごみ量：多</span>
-              <span><i class="legend-dot purple-dot"></i>危険物注意区域</span>
-              <span><i class="legend-dot green-dot"></i>GeoJSON地点</span>
-            </div>
+            <div id="post-map" class="post-map" role="application" aria-label="湘南・三浦海岸の投稿マップ"></div>                       
+              <div class="map-legend post-map-legend">
+                <span><i class="legend-dot yellow-dot"></i>1〜2件</span>
+                <span><i class="legend-dot red-dot"></i>3件以上</span>
+                <span><i class="legend-dot purple-dot"></i>危険物注意</span>
+                <span><i class="legend-dot green-dot"></i>海岸区域</span>
+              </div>
           </div>
           <p id="post-map-status" class="demo-note">地図データを読み込み中です。</p>
           <div id="priority-list" class="priority-list"></div>
@@ -81,11 +81,93 @@
       </section>
     </section>
 
-    <section id="reports-view" class="view hidden">
-      <div class="page-intro"><div><h2>ごみ投稿管理</h2><p>投稿された写真・位置・コメントを確認し、回収状況を更新します。</p></div><button class="outline" id="export-btn">CSVを書き出す</button></div>
-      <div class="toolbar"><input id="report-search" type="search" placeholder="場所・ごみの種類で検索"><select id="status-filter"><option value="all">すべての状態</option><option value="未対応">未対応</option><option value="対応中">対応中</option><option value="回収済み">回収済み</option></select><select id="priority-filter"><option value="all">すべての優先度</option><option value="高">高</option><option value="中">中</option><option value="低">低</option></select></div>
-      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>投稿内容</th><th>優先度</th><th>状態</th><th>操作</th></tr></thead><tbody id="reports-table"></tbody></table></div></section>
+  <section id="reports-view" class="view hidden">
+
+    <div class="page-intro">
+      <div>
+        <h2>ごみ投稿管理</h2>
+        <p>投稿された写真・位置・コメントを確認し、回収状況を更新します。</p>
+      </div>
+      <button class="outline" id="export-btn">
+        CSVを書き出す
+      </button>
+    </div>
+
+    <!-- 検索・絞り込み -->
+    <div class="toolbar">
+      <input
+        id="report-search"
+        type="search"
+        placeholder="場所・ごみの種類で検索"
+      >
+
+      <select id="status-filter">
+        <option value="all">すべての状態</option>
+        <option value="未対応">未対応</option>
+        <option value="対応中">対応中</option>
+        <option value="回収済み">回収済み</option>
+      </select>
+
+      <select id="priority-filter">
+        <option value="all">すべての優先度</option>
+        <option value="高">高</option>
+        <option value="中">中</option>
+        <option value="低">低</option>
+      </select>
+    </div>
+
+    <!-- 一括削除の操作 -->
+    <div class="toolbar" style="gap:12px; margin-bottom:12px;">
+
+      <span id="selected-post-count">0件選択中</span>
+
+      <button
+        type="button"
+        class="outline"
+        id="clear-post-selection">
+        選択解除
+      </button>
+
+      <button
+        type="button"
+        class="outline"
+        id="bulk-delete-posts"
+        disabled>
+        選択した投稿を削除
+      </button>
+
+    </div>
+
+    <!-- 投稿一覧 -->
+    <section class="panel table-panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  id="select-all-posts"
+                  aria-label="表示中のテスト投稿を全選択"
+                >
+              </th>
+              <th>投稿日時</th>
+              <th>場所</th>
+              <th>投稿内容</th>
+              <th>優先度</th>
+              <th>状態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+
+          <tbody id="reports-table"></tbody>
+
+        </table>
+      </div>
     </section>
+
+  </section>
+
 
     <section id="danger-view" class="view hidden">
       <div class="page-intro"><div><h2>危険物確認</h2><p>AI判定は参考情報です。安全確認と対応判断は財団職員が行ってください。</p></div></div>
@@ -93,10 +175,54 @@
       <div id="danger-cards" class="danger-grid"></div>
     </section>
 
-    <section id="bags-view" class="view hidden">
-      <div class="page-intro"><div><h2>ごみ袋回収管理</h2><p>ボランティアが集積したごみ袋と指定置き場の回収状況を管理します。</p></div></div>
-      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>報告日時</th><th>指定置き場</th><th>袋数</th><th>報告者</th><th>状態</th><th>操作</th></tr></thead><tbody id="bags-table"></tbody></table></div></section>
+    
+  <section id="bags-view" class="view hidden">
+
+    <div class="page-intro">
+      <div>
+        <h2>ごみ袋回収管理</h2>
+        <p>ボランティアが集積したごみ袋と指定置き場の回収状況を管理します。</p>
+      </div>
+    </div>
+
+    <div class="toolbar" style="gap:12px; margin-bottom:12px;">
+      <span id="selected-bag-count">0件選択中</span>
+
+      <button class="outline" id="clear-bag-selection"
+              type="button">
+        選択解除
+      </button>
+
+      <button class="outline" id="bulk-delete-bags"
+              type="button" disabled>
+        選択したごみ袋報告を削除
+      </button>
+    </div>
+
+    <section class="panel table-panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <input type="checkbox" id="select-all-bags"
+                      aria-label="ごみ袋報告を全選択">
+              </th>
+              <th>報告日時</th>
+              <th>指定置き場</th>
+              <th>袋数</th>
+              <th>報告者</th>
+              <th>状態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bags-table"></tbody>
+        </table>
+      </div>
     </section>
+
+  </section>
+
 
     <section id="notices-view" class="view hidden">
       <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>

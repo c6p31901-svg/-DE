@@ -57,8 +57,6 @@ export interface CreateUserVariables {
 }
 
 export interface DeleteGarbagePostData {
-  collectionStatus_deleteMany: number;
-  notification_deleteMany: number;
   garbagePost_delete?: GarbagePost_Key | null;
 }
 
@@ -219,6 +217,25 @@ export interface Notification_Key {
   __typename?: 'Notification_Key';
 }
 
+export interface UpdateGarbagePostAiData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+
+export interface UpdateGarbagePostAiVariables {
+  postId: UUIDString;
+  aiResult: string;
+  hazardous: boolean;
+}
+
+export interface UpdateGarbagePostStatusData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+
+export interface UpdateGarbagePostStatusVariables {
+  postId: UUIDString;
+  collectionStatus: string;
+}
+
 export interface User_Key {
   userId: UUIDString;
   __typename?: 'User_Key';
@@ -276,6 +293,30 @@ export const deleteGarbagePostRef: DeleteGarbagePostRef;
 
 export function deleteGarbagePost(vars: DeleteGarbagePostVariables): MutationPromise<DeleteGarbagePostData, DeleteGarbagePostVariables>;
 export function deleteGarbagePost(dc: DataConnect, vars: DeleteGarbagePostVariables): MutationPromise<DeleteGarbagePostData, DeleteGarbagePostVariables>;
+
+interface UpdateGarbagePostAiRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateGarbagePostAiVariables): MutationRef<UpdateGarbagePostAiData, UpdateGarbagePostAiVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateGarbagePostAiVariables): MutationRef<UpdateGarbagePostAiData, UpdateGarbagePostAiVariables>;
+  operationName: string;
+}
+export const updateGarbagePostAiRef: UpdateGarbagePostAiRef;
+
+export function updateGarbagePostAi(vars: UpdateGarbagePostAiVariables): MutationPromise<UpdateGarbagePostAiData, UpdateGarbagePostAiVariables>;
+export function updateGarbagePostAi(dc: DataConnect, vars: UpdateGarbagePostAiVariables): MutationPromise<UpdateGarbagePostAiData, UpdateGarbagePostAiVariables>;
+
+interface UpdateGarbagePostStatusRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateGarbagePostStatusVariables): MutationRef<UpdateGarbagePostStatusData, UpdateGarbagePostStatusVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateGarbagePostStatusVariables): MutationRef<UpdateGarbagePostStatusData, UpdateGarbagePostStatusVariables>;
+  operationName: string;
+}
+export const updateGarbagePostStatusRef: UpdateGarbagePostStatusRef;
+
+export function updateGarbagePostStatus(vars: UpdateGarbagePostStatusVariables): MutationPromise<UpdateGarbagePostStatusData, UpdateGarbagePostStatusVariables>;
+export function updateGarbagePostStatus(dc: DataConnect, vars: UpdateGarbagePostStatusVariables): MutationPromise<UpdateGarbagePostStatusData, UpdateGarbagePostStatusVariables>;
 
 interface ListUsersRef {
   /* Allow users to create refs without passing in DataConnect */

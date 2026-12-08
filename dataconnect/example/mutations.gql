@@ -51,28 +51,39 @@ mutation CreateGarbagePost(
   )
 }
 
+# 投稿削除（関連データがない投稿向けの暫定版）
 mutation DeleteGarbagePost(
   $postId: UUID!
-) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2'") @transaction {
-  collectionStatus_deleteMany(
-    where: {
-      post: {
-        postId: { eq: $postId }
-      }
-    }
-  )
-
-  notification_deleteMany(
-    where: {
-      post: {
-        postId: { eq: $postId }
-      }
-    }
-  )
-
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2'") {
   garbagePost_delete(
     key: {
       postId: $postId
+    }
+  )
+}
+
+mutation UpdateGarbagePostAI(
+  $postId: UUID!
+  $aiResult: String!
+  $hazardous: Boolean!
+) @auth(level: USER) {
+  garbagePost_update(
+    key: { postId: $postId }
+    data: {
+      aiResult: $aiResult
+      hazardous: $hazardous
+    }
+  )
+}
+
+mutation UpdateGarbagePostStatus(
+  $postId: UUID!
+  $collectionStatus: String!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2'") {
+  garbagePost_update(
+    key: { postId: $postId }
+    data: {
+      collectionStatus: $collectionStatus
     }
   )
 }

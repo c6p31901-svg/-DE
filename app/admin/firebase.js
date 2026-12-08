@@ -1,7 +1,10 @@
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
-import { getDataConnect } from "firebase/data-connect";
+import {
+  getDataConnect,
+  connectDataConnectEmulator
+} from "firebase/data-connect";
 import {
   connectorConfig
 } from "../../src/dataconnect-generated/esm/index.esm.js";
@@ -23,8 +26,27 @@ export const firebaseApp = getApps().length
 // Authentication
 export const auth = getAuth(firebaseApp);
 
-// Data Connect
+
+ // Data Connect
 export const dataConnect = getDataConnect(
   firebaseApp,
   connectorConfig
+);
+
+// Viteのローカル開発環境だけエミュレーターに接続
+if (import.meta.env.DEV) {
+  connectDataConnectEmulator(
+    dataConnect,
+    "127.0.0.1",
+    9399
+  );
+
+  console.log("Data Connect: ローカルエミュレーターに接続");
+}
+
+import { getFunctions } from "firebase/functions";
+
+export const functions = getFunctions(
+  firebaseApp,
+  "asia-northeast1"
 );

@@ -69,6 +69,34 @@ exports.deleteGarbagePost = function deleteGarbagePost(dcOrVars, vars) {
 }
 ;
 
+const updateGarbagePostAiRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateGarbagePostAI', inputVars);
+}
+updateGarbagePostAiRef.operationName = 'UpdateGarbagePostAI';
+exports.updateGarbagePostAiRef = updateGarbagePostAiRef;
+
+exports.updateGarbagePostAi = function updateGarbagePostAi(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateGarbagePostAiRef(dcInstance, inputVars));
+}
+;
+
+const updateGarbagePostStatusRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateGarbagePostStatus', inputVars);
+}
+updateGarbagePostStatusRef.operationName = 'UpdateGarbagePostStatus';
+exports.updateGarbagePostStatusRef = updateGarbagePostStatusRef;
+
+exports.updateGarbagePostStatus = function updateGarbagePostStatus(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateGarbagePostStatusRef(dcInstance, inputVars));
+}
+;
+
 const listUsersRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
