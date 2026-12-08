@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 
@@ -20,23 +21,24 @@
             写真を撮影すると、撮影した場所の位置情報と一緒に保存します。
         </p>
 
-        <!-- ログイン状態・処理状況 -->
+        <!-- 処理状況（LINEログイン関連の表示は無効化） -->
         <p id="status" role="status" aria-live="polite">
-            LINEログインを確認しています…
+            カメラを起動できます。
         </p>
 
-        <!-- LINE自動ログインに失敗した場合の再試行ボタン -->
+        <!-- LINEログイン関連（現在は使用しない）
         <button type="button" id="lineLoginButton" style="display:none;">
             LINEでログイン
         </button>
+        -->
 
-        <!-- LINEログイン完了後に撮影画面を表示 -->
-        <div id="cameraApp" style="display:none;">
+        <!-- LINEログインなしで撮影画面を表示 -->
+        <div id="cameraApp">
 
             <!-- カメラ撮影エリア -->
             <section class="camera-section">
                 <h2>ごみの撮影</h2>
-                <p>枠内にごみ全体が収まるように撮影してください。</p>
+                <p>撮影する対象物全体が画面に映るようにしてください。</p>
 
                 <button type="button" id="startCamera">
                     カメラを起動
@@ -51,8 +53,9 @@
                            muted>
                     </video>
 
-                    <!-- 撮影ガイド枠 -->
+                    <!-- 撮影ガイド枠（現在は使用しない）
                     <div class="camera-guide"></div>
+                    -->
                 </div>
 
                 <button type="button" id="captureButton"
@@ -109,5 +112,6 @@
 </body>
 
 </html>
+
 
 </html>
