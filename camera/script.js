@@ -1,6 +1,11 @@
-
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDataConnect } from "firebase/data-connect";
+
+import {
+  getAuth,
+  signInWithCustomToken,
+  onAuthStateChanged
+} from "firebase/auth";
 
 import {
   connectorConfig,
@@ -27,6 +32,11 @@ const app = getApps().length
   : initializeApp(firebaseConfig);
 
 const dataConnect = getDataConnect(app, connectorConfig);
+// ======================================
+// Firebase Authentication設定
+// ======================================
+
+const auth = getAuth(app);
 
 
 // ======================================
@@ -45,6 +55,9 @@ const cameraVideo = document.getElementById("cameraVideo");
 const cameraContainer = document.getElementById("cameraContainer");
 const captureCanvas = document.getElementById("captureCanvas");
 const cameraApp = document.getElementById("cameraApp");
+
+// LINEログインボタン
+const lineLoginButton = document.getElementById("lineLoginButton");
 
 
 // ======================================
@@ -519,13 +532,102 @@ sendButton.addEventListener(
 );
 
 
+
+// ======================================
+// LINEログイン処理
+// ======================================
+
+// LINEログインを開始する
+lineLoginButton.addEventListener("click", () => {
+  window.location.href = "/auth/line";
+});
+
+
+// ======================================
+// ログイン状態の確認
+// ======================================
+
+async function initializeLineLogin() {
+
+  // Cloud Functionsから戻ってきた認証トークンを取得
+  const hashParams = new URLSearchParams(
+    window.location.hash.substring(1)
+  );
+
+  const customToken = hashParams.get("firebaseCustomToken");
+
+  if (customToken) {
+
+    try {
+
+      status.textContent = "LINEログインを確認しています…";
+
+      // Firebase Authenticationにログイン
+      await signInWithCustomToken(auth, customToken);
+
+      // URLから認証トークンを削除
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+
+    } catch (error) {
+
+      console.error("LINEログインエラー:", error);
+
+      status.textContent =
+        "LINEログインに失敗しました。もう一度お試しください。";
+
+      return;
+
+    }
+
+  }
+
+  // ログイン状態の変化を監視
+  onAuthStateChanged(auth, async (user) => {
+
+    if (user) {
+
+      // ログイン済みの場合
+      lineLoginButton.style.display = "none";
+
+      cameraApp.style.display = "block";
+
+      status.textContent =
+        "ログインしました。カメラを起動して撮影してください。";
+
+      // LINEユーザー情報を取得
+      const tokenResult = await user.getIdTokenResult();
+
+      const lineUserId = tokenResult.claims.lineUserId;
+
+      const lineDisplayName = tokenResult.claims.lineDisplayName;
+
+      console.log("LINEユーザーID:", lineUserId);
+
+      console.log("LINE表示名:", lineDisplayName);
+
+    } else {
+
+      // 未ログインの場合
+      lineLoginButton.style.display = "block";
+
+      cameraApp.style.display = "none";
+
+      status.textContent =
+        "LINEでログインしてください。";
+
+    }
+
+  });
+
+}
+
+
 // ======================================
 // ページ読み込み時の処理
 // ======================================
 
-// LINEログインを行わず、直接画面を表示する
-
-cameraApp.style.display = "block";
-
-status.textContent =
-  "カメラを起動して撮影してください。";
+initializeLineLogin();
