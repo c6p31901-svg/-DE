@@ -21,12 +21,17 @@
             写真を撮影すると、撮影した場所の位置情報と一緒に保存します。
         </p>
 
-        <!-- 処理状況（LINEログイン関連の表示は無効化） -->
-        <p id="status" role="status" aria-live="polite">
-            カメラを起動できます。
-        </p>
+        <!-- カメラ -->
+         <!-- カメラ撮影エリア -->
+<section class="camera-section">
+    <h2>ごみの撮影</h2>
+    <p>枠内にごみ全体が収まるように撮影してください。</p>
 
-        <!-- LINEログイン関連（現在は使用しない）
+    <button type="button" id="startCamera">
+        カメラを起動
+    </button>
+
+    <!-- LINEログイン関連（現在は使用しない）
         <button type="button" id="lineLoginButton" style="display:none;">
             LINEでログイン
         </button>
@@ -35,83 +40,82 @@
         <!-- LINEログインなしで撮影画面を表示 -->
         <div id="cameraApp">
 
-            <!-- カメラ撮影エリア -->
-            <section class="camera-section">
-                <h2>ごみの撮影</h2>
-                <p>撮影する対象物全体が画面に映るようにしてください。</p>
+    <div id="cameraContainer" class="camera-container"
+         style="display:none;">
 
-                <button type="button" id="startCamera">
-                    カメラを起動
-                </button>
+        <video id="cameraVideo"
+               autoplay
+               playsinline
+               muted>
+        </video>
 
-                <div id="cameraContainer" class="camera-container"
-                     style="display:none;">
+        <!-- 撮影ガイド枠 -->
+        <div class="camera-guide"></div>
+    </div>
 
-                    <video id="cameraVideo"
-                           autoplay
-                           playsinline
-                           muted>
-                    </video>
+    <button type="button" id="captureButton"
+            style="display:none;">
+        撮影する
+    </button>
 
-                    <!-- 撮影ガイド枠（現在は使用しない）
-                    <div class="camera-guide"></div>
-                    -->
-                </div>
+    <button type="button" id="retakeButton"
+            style="display:none;">
+        撮り直す
+    </button>
 
-                <button type="button" id="captureButton"
-                        style="display:none;">
-                    撮影する
-                </button>
+    <!-- 撮影画像 -->
+    <canvas id="captureCanvas" style="display:none;"></canvas>
 
-                <button type="button" id="retakeButton"
-                        style="display:none;">
-                    撮り直す
-                </button>
+    <img id="preview"
+         style="max-width:100%; display:none;"
+         alt="撮影した画像">
+</section>
 
-                <!-- 撮影画像 -->
-                <canvas id="captureCanvas" style="display:none;"></canvas>
+        <br><br>
 
-                <img id="preview"
-                     style="max-width:100%; display:none;"
-                     alt="撮影した画像">
-            </section>
+        <!-- プレビュー -->
+        <img
+            id="preview"
+            style="max-width:100%; display:none;"
+        >
 
-            <!-- 写真の大きさの選択 -->
-            <section class="size-selection">
-                <h2>写真に写っているものの大きさ</h2>
-                <p>該当する大きさを1つ選択してください。</p>
+        <br>
 
-                <div class="size-options">
-                    <label>
-                        <input type="radio" name="objectSize" value="小">
-                        <span>小</span>
-                    </label>
+        
+<!-- 写真の大きさの選択 -->
+<section class="size-selection">
+    <h2>写真に写っているものの大きさ</h2>
+    <p>該当する大きさを1つ選択してください。</p>
 
-                    <label>
-                        <input type="radio" name="objectSize" value="中">
-                        <span>中</span>
-                    </label>
+    <div class="size-options">
+        <label>
+            <input type="radio" name="objectSize" value="小">
+            <span>小</span>
+        </label>
 
-                    <label>
-                        <input type="radio" name="objectSize" value="大">
-                        <span>大</span>
-                    </label>
-                </div>
-            </section>
+        <label>
+            <input type="radio" name="objectSize" value="中">
+            <span>中</span>
+        </label>
 
-            <button id="sendButton" type="button">
-                写真を保存する
-            </button>
+        <label>
+            <input type="radio" name="objectSize" value="大">
+            <span>大</span>
+        </label>
+    </div>
+</section>
 
-        </div>
+
+        <button id="sendButton">
+            写真を保存する
+        </button>
+
+        <p id="status"></p>
 
     </main>
 
     <script type="module" src="./script.js"></script>
 
 </body>
-
-</html>
-
 
 </html>
