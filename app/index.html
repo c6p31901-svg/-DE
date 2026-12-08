@@ -156,7 +156,7 @@
             <span class="text-slate-200">ゴミ多め（3件以上）</span>
         </div>
         <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3 rounded-sm bg-blue-500/65 border border-blue-400 inline-block"></span>
+            <span class="w-3.5 h-3 rounded-sm bg-yellow-400/65 border border-blue-400 inline-block"></span>
             <span class="text-slate-200">ゴミ少なめ（1〜2件）</span>
         </div>
         <div class="flex items-center gap-2">
@@ -281,7 +281,39 @@
             hazardLayerGroup.clearLayers();
             postMarkerLayerGroup.clearLayers();
 
-            const activePosts = posts.filter(p => p.collectionStatus !== '回収済み');
+            function isPointInRing(lng, lat, ring) {
+            let inside = false;
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const xi = ring[i][0], yi = ring[i][1];
+                const xj = ring[j][0], yj = ring[j][1];
+                const intersect = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+        function isPointInPolygonCoords(lng, lat, coords) {
+            if (!coords || !coords.length || !isPointInRing(lng, lat, coords[0])) return false;
+            for (let i = 1; i < coords.length; i++) {
+                if (isPointInRing(lng, lat, coords[i])) return false;
+            }
+            return true;
+        }
+        function isPointInCoastalZones(lat, lng) {
+            if (!loadedCoastalZones || !Array.isArray(loadedCoastalZones.features)) return false;
+            for (const feature of loadedCoastalZones.features) {
+                const geom = feature && feature.geometry;
+                if (!geom) continue;
+                if (geom.type === 'Polygon' && isPointInPolygonCoords(lng, lat, geom.coordinates)) return true;
+                if (geom.type === 'MultiPolygon') {
+                    for (const poly of geom.coordinates) {
+                        if (isPointInPolygonCoords(lng, lat, poly)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        const activePosts = posts.filter(p => p.collectionStatus !== '回収済み' && isPointInCoastalZones(Number(p.latitude), Number(p.longitude)));
 
             // 1️⃣ 投稿座標を約200m四方のエリアキーに高速グルーピング
             const clusters = new Map();
@@ -314,15 +346,15 @@
                 const centerLng = cluster.sumLng / count;
 
                 const isHigh = count >= 3;
-                const fillColor = isHigh ? '#ef4444' : '#3b82f6';
-                const strokeColor = isHigh ? '#dc2626' : '#2563eb';
+                const fillColor = isHigh ? '#ef4444' : '#facc15';
+                const strokeColor = isHigh ? '#dc2626' : '#eab308';
                 const statusLabel = isHigh ? '優先清掃エリア（ゴミ多め）' : '清掃推奨（ゴミ少なめ）';
 
                 L.circle([centerLat, centerLng], {
                     radius: 160,
                     color: strokeColor,
                     fillColor: fillColor,
-                    fillOpacity: isHigh ? 0.58 : 0.50,
+                    fillOpacity: isHigh ? 0.60 : 0.55,
                     weight: 2
                 }).bindPopup(`
                     <div class="p-1 text-slate-900">
@@ -424,9 +456,9 @@
                 messagingSenderId: "415491442995",
                 appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
             };
-            const app = sdk.f().length ? sdk.d() : sdk.p(firebaseConfig);
-            const dc = sdk.o(app, sdk.t);
-            const res = await sdk.a(dc);
+            const app = sdk.s().length ? sdk.o() : sdk.c(firebaseConfig);
+            const dc = sdk.a(app, sdk.t);
+            const res = await sdk.i(dc);
             return res.data?.garbagePosts ?? [];
         }
 
@@ -440,7 +472,7 @@
                 }
                 renderDatabaseHeatmap(posts);
                 renderTrashListPage(posts);
-            } catch (err) {
+            } catch (err) { console.error('DB_SYNC_ERROR:', err); console.error('DB_SYNC_ERROR:', err);
                 // ローカル環境（127.0.0.1）でCORS制限がかかった場合はプレビュー用データで色分けを表示
                 if (syncLabel) {
                     syncLabel.textContent = `ローカル検証中 (${LOCAL_PREVIEW_POSTS.length}件)`;
@@ -529,7 +561,7 @@
                     return response.json();
                 })
                 .then(data => {
-                    loadedCoastalZones = data;
+                    loadedCoastalZones = data; syncFromDatabase();
                     const polygonLayer = L.geoJSON(data, {
                         style: {
                             color: '#06b6d4',
@@ -601,7 +633,7 @@
 
             const userIcon = L.divIcon({
                 className: 'custom-user-icon',
-                html: '<div class="relative"><div class="w-5 h-5 bg-blue-500 rounded-full border-2 border-white shadow-md"></div><div class="absolute -inset-1 rounded-full bg-blue-500/40 animate-ping"></div></div>',
+                html: '<div class="relative"><div class="w-5 h-5 bg-yellow-400 rounded-full border-2 border-white shadow-md"></div><div class="absolute -inset-1 rounded-full bg-yellow-400/40 animate-ping"></div></div>',
                 iconSize: [20, 20],
                 iconAnchor: [10, 10]
             });
