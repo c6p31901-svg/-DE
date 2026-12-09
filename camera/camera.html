@@ -21,191 +21,99 @@
             写真を撮影すると、撮影した場所の位置情報と一緒に保存します。
         </p>
 
-        <button
-          type="button"
-          id="lineLoginButton"
-         >
-          LINEでログイン
-         </button>
+        <!-- カメラ -->
+         <!-- カメラ撮影エリア -->
+<section class="camera-section">
+    <h2>ごみの撮影</h2>
+    <p>枠内にごみ全体が収まるように撮影してください。</p>
 
-        <div id="cameraApp" style="display:none;">
-            
+    <button type="button" id="startCamera">
+        カメラを起動
+    </button>
 
-        <!-- ====================================== -->
-        <!-- カメラ撮影エリア -->
-        <!-- ====================================== -->
+        <button type="button" id="lineLoginButton" style="display:none;">
+            LINEでログイン
+        </button>
+        
 
-        <section class="camera-section">
+        <!-- LINEログインなしで撮影画面を表示 -->
+        <div id="cameraApp">
 
-            <h2>ごみの撮影</h2>
+    <div id="cameraContainer" class="camera-container"
+         style="display:none;">
 
-            <p>
-                枠内にごみ全体が収まるように撮影してください。
-            </p>
+        <video id="cameraVideo"
+               autoplay
+               playsinline
+               muted>
+        </video>
 
+        <!-- 撮影ガイド枠 -->
+        <div class="camera-guide"></div>
+    </div>
 
-            <!-- カメラ起動ボタン -->
+    <button type="button" id="captureButton"
+            style="display:none;">
+        撮影する
+    </button>
 
-            <button type="button" id="startCamera">
-                カメラを起動
-            </button>
+    <button type="button" id="retakeButton"
+            style="display:none;">
+        撮り直す
+    </button>
 
+    <!-- 撮影画像 -->
+    <canvas id="captureCanvas" style="display:none;"></canvas>
 
-            <!-- カメラ画面 -->
+    <img id="preview"
+         style="max-width:100%; display:none;"
+         alt="撮影した画像">
+</section>
 
-            <div id="cameraApp">
+        <br><br>
 
-                <div
-                    id="cameraContainer"
-                    class="camera-container"
-                    style="display:none;"
-                >
-
-                    <video
-                        id="cameraVideo"
-                        autoplay
-                        playsinline
-                        muted
-                    ></video>
-
-
-                    <!-- 撮影ガイド枠 -->
-
-                    <div class="camera-guide"></div>
-
-                </div>
-
-
-                <!-- 撮影ボタン -->
-
-                <button
-                    type="button"
-                    id="captureButton"
-                    style="display:none;"
-                >
-                    撮影する
-                </button>
-
-
-                <!-- 撮り直しボタン -->
-
-                <button
-                    type="button"
-                    id="retakeButton"
-                    style="display:none;"
-                >
-                    撮り直す
-                </button>
-
-
-                <!-- 撮影画像を処理するCanvas -->
-
-                <canvas
-                    id="captureCanvas"
-                    style="display:none;"
-                ></canvas>
-
-
-                <!-- 撮影した写真のプレビュー -->
-
-                <img
-                    id="preview"
-                    style="max-width:100%; display:none;"
-                    alt="撮影した画像"
-                >
-
-            </div>
-
-        </section>
-
-
-        <!-- ====================================== -->
-        <!-- 対象物の大きさの選択 -->
-        <!-- ====================================== -->
-
-        <section class="size-selection">
-
-            <h2>消失のリスク</h2>
-
-            <p>
-                消失する可能性について選択してください
-                「小」流木などの大きい物体
-                「中」ペットボトルなどのごみ
-                「大」薄いプラスチック、包装紙など
-            </p>
-
-
-            <div class="size-options">
-
-                <label>
-
-                    <input
-                        type="radio"
-                        name="objectSize"
-                        value="小"
-                    >
-
-                    <span>小</span>
-
-                </label>
-
-
-                <label>
-
-                    <input
-                        type="radio"
-                        name="objectSize"
-                        value="中"
-                    >
-
-                    <span>中</span>
-
-                </label>
-
-
-                <label>
-
-                    <input
-                        type="radio"
-                        name="objectSize"
-                        value="大"
-                    >
-
-                    <span>大</span>
-
-                </label>
-
-            </div>
-
-        </section>
-
-
-        <!-- ====================================== -->
-        <!-- 写真保存 -->
-        <!-- ====================================== -->
-
-        <button
-            type="button"
-            id="sendButton"
+        <!-- プレビュー -->
+        <img
+            id="preview"
+            style="max-width:100%; display:none;"
         >
+
+        <br>
+
+        
+<!-- 写真の大きさの選択 -->
+<section class="size-selection">
+    <h2>写真に写っているものの大きさ</h2>
+    <p>該当する大きさを1つ選択してください。</p>
+
+    <div class="size-options">
+        <label>
+            <input type="radio" name="objectSize" value="小">
+            <span>小</span>
+        </label>
+
+        <label>
+            <input type="radio" name="objectSize" value="中">
+            <span>中</span>
+        </label>
+
+        <label>
+            <input type="radio" name="objectSize" value="大">
+            <span>大</span>
+        </label>
+    </div>
+</section>
+
+
+        <button id="sendButton">
             写真を保存する
         </button>
 
-
-        <!-- 処理状況 -->
-
         <p id="status"></p>
-
 
     </main>
 
-
-    <!-- JavaScript -->
-
-    <script
-        type="module"
-        src="./script.js"
-    ></script>
+    <script type="module" src="./script.js"></script>
 
 </body>
 
