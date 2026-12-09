@@ -3,41 +3,6 @@ import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDataConnect } from "firebase/data-connect";
 import {
   connectorConfig,
-  createUser,
-  createGarbagePost
-} from "../src/dataconnect-generated/esm/index.esm.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDCU_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
-  authDomain: "beach-cleanup-14fd4.firebaseapp.com",
-  projectId: "beach-cleanup-14fd4",
-  storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
-  messagingSenderId: "415491442995",
-  appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
-};
-
-const app = getApps().length
-  ? getApp()
-  : initializeApp(firebaseConfig);
-
-const dataConnect = getDataConnect(app, connectorConfig);
-
-// HTML要素
-const preview = document.getElementById("preview");
-const sendButton = document.getElementById("sendButton");
-const status = document.getElementById("status");
-
-
-const startCameraButton = document.getElementById("startCamera");
-const captureButton = document.getElementById("captureButton");
-const retakeButton = document.getElementById("retakeButton");
-
-let compressedDataUrl = null;
-let cameraStream = null;
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getDataConnect } from "firebase/data-connect";
-import {
-  connectorConfig,
   createGarbagePost
 } from "../src/dataconnect-generated/esm/index.esm.js";
 
