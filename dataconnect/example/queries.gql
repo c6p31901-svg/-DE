@@ -181,3 +181,22 @@ query ListVolunteerRequests @auth(level: PUBLIC) {
     status
   }
 }
+
+# ==========================================
+# Firebase UIDからユーザーを検索
+# 自分自身のUIDのみ検索可能
+# ==========================================
+
+query GetUserByFirebaseUid(
+  $firebaseUid: String!
+) @auth(expr: "auth.uid == vars.firebaseUid") {
+  users(where: {
+    firebaseUid: { eq: $firebaseUid }
+  }) {
+    userId
+    firebaseUid
+    lineUserId
+    displayName
+    userType
+  }
+}
