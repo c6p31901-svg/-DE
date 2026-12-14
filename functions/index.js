@@ -1,1 +1,296 @@
 
+const { onRequest } = require("firebase-functions/v2/https");
+const { defineString, defineSecret } = require("firebase-functions/params");
+
+const admin = require("firebase-admin");
+const express = require("express");
+const crypto = require("crypto");
+
+admin.initializeApp();
+
+const app = express();
+
+const LINE_CHANNEL_ID = defineString("LINE_CHANNEL_ID");
+const LINE_CHANNEL_SECRET = defineSecret("LINE_CHANNEL_SECRET");
+const APP_URL = defineString("APP_URL");
+
+const REGION = "asia-northeast1";
+
+
+// ======================================
+// 共通関数
+// ======================================
+
+function randomString() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function hashString(value) {
+  return crypto
+    .createHash("sha256")
+    .update(value)
+    .digest("hex");
+}
+
+function cookieOptions() {
+  return [
+    "Path=/",
+    "HttpOnly",
+    "Secure",
+    "SameSite=Lax",
+    "Max-Age=600"
+  ].join("; ");
+}
+
+function getCookie(req, name) {
+  const cookieHeader = req.headers.cookie || "";
+
+  const cookies = cookieHeader.split(";");
+
+  for (const cookie of cookies) {
+    const index = cookie.indexOf("=");
+
+    if (index < 0) continue;
+
+    const key = cookie.slice(0, index).trim();
+    const value = cookie.slice(index + 1).trim();
+
+    if (key === name) {
+      return decodeURIComponent(value);
+    }
+  }
+
+  return null;
+}
+
+function clearLoginCookies(res) {
+  res.append(
+    "Set-Cookie",
+    "line_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
+  );
+
+  res.append(
+    "Set-Cookie",
+    "line_nonce=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
+  );
+}
+
+
+// ======================================
+// LINEログイン開始
+// ======================================
+
+app.get("/auth/line", (req, res) => {
+
+  const state = randomString();
+  const nonce = randomString();
+
+  res.append(
+    "Set-Cookie",
+    `line_state=${encodeURIComponent(state)}; ${cookieOptions()}`
+  );
+
+  res.append(
+    "Set-Cookie",
+    `line_nonce=${encodeURIComponent(nonce)}; ${cookieOptions()}`
+  );
+
+  const redirectUri =
+    `${APP_URL.value()}/auth/line/callback`;
+
+  const params = new URLSearchParams({
+
+    response_type: "code",
+
+    client_id: LINE_CHANNEL_ID.value(),
+
+    redirect_uri: redirectUri,
+
+    state: state,
+
+    scope: "openid profile",
+
+    nonce: nonce
+
+  });
+
+  const loginUrl =
+    `https://access.line.me/oauth2/v2.1/authorize?${params}`;
+
+  res.redirect(302, loginUrl);
+
+});
+
+
+// ======================================
+// LINEログインのコールバック
+// ======================================
+
+app.get("/auth/line/callback", async (req, res) => {
+
+  try {
+
+    const code = req.query.code;
+    const receivedState = req.query.state;
+
+    const savedState = getCookie(req, "line_state");
+    const savedNonce = getCookie(req, "line_nonce");
+
+    if (
+      typeof code !== "string" ||
+      typeof receivedState !== "string" ||
+      !savedState ||
+      !savedNonce
+    ) {
+      throw new Error("認証情報が不足しています。");
+    }
+
+    // stateの検証
+
+    if (
+      receivedState.length !== savedState.length ||
+      !crypto.timingSafeEqual(
+        Buffer.from(receivedState),
+        Buffer.from(savedState)
+      )
+    ) {
+      throw new Error("stateの検証に失敗しました。");
+    }
+
+
+    // LINEの認可コードをトークンに交換
+
+    const redirectUri =
+      `${APP_URL.value()}/auth/line/callback`;
+
+    const tokenResponse = await fetch(
+      "https://api.line.me/oauth2/v2.1/token",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type":
+            "application/x-www-form-urlencoded"
+        },
+
+        body: new URLSearchParams({
+
+          grant_type: "authorization_code",
+
+          code: code,
+
+          redirect_uri: redirectUri,
+
+          client_id: LINE_CHANNEL_ID.value(),
+
+          client_secret: LINE_CHANNEL_SECRET.value()
+
+        })
+
+      }
+    );
+
+    const tokenData = await tokenResponse.json();
+
+    if (!tokenResponse.ok || !tokenData.id_token) {
+      throw new Error("LINEトークンの取得に失敗しました。");
+    }
+
+
+    // IDトークンをLINEに検証してもらう
+
+    const verifyResponse = await fetch(
+      "https://api.line.me/oauth2/v2.1/verify",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type":
+            "application/x-www-form-urlencoded"
+        },
+
+        body: new URLSearchParams({
+
+          id_token: tokenData.id_token,
+
+          client_id: LINE_CHANNEL_ID.value(),
+
+          nonce: savedNonce
+
+        })
+
+      }
+    );
+
+    const profile = await verifyResponse.json();
+
+    if (!verifyResponse.ok || !profile.sub) {
+      throw new Error("LINEユーザー情報の検証に失敗しました。");
+    }
+
+
+    // Firebase AuthenticationのUIDを作成
+
+    // LINEユーザーIDから固定のUIDを生成する
+
+    const firebaseUid =
+      "line_" + hashString(profile.sub);
+
+
+    // Firebaseのカスタムトークンを発行
+
+    const customToken = await admin.auth().createCustomToken(
+      firebaseUid,
+      {
+        lineUserId: profile.sub,
+        lineDisplayName: profile.name || ""
+      }
+    );
+
+
+    // 認証用Cookieを削除
+
+    clearLoginCookies(res);
+
+
+    // キャッシュを禁止
+
+    res.set("Cache-Control", "no-store");
+
+
+    // カメラ画面へ移動
+
+    const destination =
+      `${APP_URL.value()}/camera.html#firebaseCustomToken=${encodeURIComponent(customToken)}`;
+
+    res.redirect(302, destination);
+
+
+  } catch (error) {
+
+    console.error("LINEログインエラー:", error);
+
+    clearLoginCookies(res);
+
+    res.set("Cache-Control", "no-store");
+
+    res.status(401).send(
+      "LINEログインに失敗しました。もう一度ログインしてください。"
+    );
+
+  }
+
+});
+
+
+// ======================================
+// Firebase Hostingから呼び出す
+// ======================================
+
+exports.lineLogin = onRequest(
+  {
+    region: REGION,
+    secrets: [LINE_CHANNEL_SECRET]
+  },
+  app
+);
