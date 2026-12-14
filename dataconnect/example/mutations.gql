@@ -3,18 +3,22 @@
 # 一般ユーザーとして固定登録
 # ==========================================
 
+
 mutation CreateUser(
-  $lineUserId: String
+  $lineUserId: String!
   $displayName: String
-) @auth(level: PUBLIC) {
+  $firebaseUid: String!
+) @auth(expr: "auth.uid == vars.firebaseUid") {
   user_insert(
     data: {
       lineUserId: $lineUserId
       displayName: $displayName
+      firebaseUid: $firebaseUid
       userType: "volunteer"
     }
   )
 }
+
 
 
 # ==========================================
