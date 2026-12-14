@@ -1,17 +1,11 @@
 
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDataConnect } from "firebase/data-connect";
-
 import {
   connectorConfig,
   createUser,
   createGarbagePost
 } from "../src/dataconnect-generated/esm/index.esm.js";
-
-
-// ======================================
-// Firebase設定
-// ======================================
 
 const firebaseConfig = {
   apiKey: "AIzaSyDCU_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
@@ -28,457 +22,204 @@ const app = getApps().length
 
 const dataConnect = getDataConnect(app, connectorConfig);
 
-
-// ======================================
 // HTML要素
-// ======================================
-
+const photoInput = document.getElementById("photo");
 const preview = document.getElementById("preview");
 const sendButton = document.getElementById("sendButton");
 const status = document.getElementById("status");
 
-const startCameraButton = document.getElementById("startCamera");
-const captureButton = document.getElementById("captureButton");
-const retakeButton = document.getElementById("retakeButton");
-
-const cameraVideo = document.getElementById("cameraVideo");
-const cameraContainer = document.getElementById("cameraContainer");
-const captureCanvas = document.getElementById("captureCanvas");
-const cameraApp = document.getElementById("cameraApp");
-
-
-// ======================================
-// 変数
-// ======================================
-
 let compressedDataUrl = null;
-let cameraStream = null;
-let dataConnectUserId = null;
 
+// 写真を圧縮する
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
 
-// ======================================
-// 投稿用ユーザーを作成する
-// ======================================
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
 
-async function initializeUser() {
-
-  if (dataConnectUserId) {
-    return dataConnectUserId;
-  }
-
-  status.textContent = "ユーザー情報を登録しています…";
-
-  const userResult = await createUser(dataConnect, {
-
-    lineUserId: `photo-test-${Date.now()}`,
-
-    displayName: "写真投稿ユーザー",
-
-    userType: "volunteer"
-
-  });
-
-  dataConnectUserId =
-    userResult.data.user_insert.userId;
-
-  if (!dataConnectUserId) {
-    throw new Error(
-      "ユーザーIDを取得できませんでした。"
-    );
-  }
-
-  return dataConnectUserId;
-}
-
-
-// ======================================
-// カメラを起動する
-// ======================================
-
-async function startCamera() {
-
-  try {
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-
-      throw new Error(
-        "このブラウザではカメラを利用できません。HTTPSで開いてください。"
+      const maxSize = 320;
+      const scale = Math.min(
+        1,
+        maxSize / Math.max(image.width, image.height)
       );
 
-    }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(
+        1,
+        Math.round(image.width * scale)
+      );
+      canvas.height = Math.max(
+        1,
+        Math.round(image.height * scale)
+      );
 
-    // 既存のカメラを停止
-    stopCamera();
+      const context = canvas.getContext("2d");
 
-    // カメラを起動
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-
-      audio: false,
-
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
+      if (!context) {
+        reject(new Error("画像を変換できませんでした。"));
+        return;
       }
 
-    });
-
-    cameraVideo.srcObject = cameraStream;
-
-    await cameraVideo.play();
-
-    // カメラ画面を表示
-    cameraContainer.style.display = "block";
-
-    captureButton.style.display = "block";
-
-    startCameraButton.style.display = "none";
-
-    retakeButton.style.display = "none";
-
-    status.textContent =
-      "撮影する対象物を画面に映してください。";
-
-  } catch (error) {
-
-    console.error("カメラ起動エラー:", error);
-
-    status.textContent =
-      error.message || "カメラを起動できませんでした。";
-
-  }
-
-}
-
-
-// ======================================
-// カメラを停止する
-// ======================================
-
-function stopCamera() {
-
-  if (cameraStream) {
-
-    cameraStream.getTracks().forEach(track => {
-      track.stop();
-    });
-
-    cameraStream = null;
-
-  }
-
-  cameraVideo.srcObject = null;
-
-}
-
-
-// ======================================
-// 写真を撮影する
-// ======================================
-
-function capturePhoto() {
-
-  if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
-
-    status.textContent =
-      "カメラ映像を取得できません。";
-
-    return;
-
-  }
-
-  const width = cameraVideo.videoWidth;
-
-  const height = cameraVideo.videoHeight;
-
-
-  // 映像の中央を正方形に切り取る
-
-  const cropSize = Math.min(width, height);
-
-  const sx = (width - cropSize) / 2;
-
-  const sy = (height - cropSize) / 2;
-
-  const outputSize = 800;
-
-
-  captureCanvas.width = outputSize;
-
-  captureCanvas.height = outputSize;
-
-
-  const context = captureCanvas.getContext("2d");
-
-
-  context.drawImage(
-
-    cameraVideo,
-
-    sx,
-    sy,
-    cropSize,
-    cropSize,
-
-    0,
-    0,
-    outputSize,
-    outputSize
-
-  );
-
-
-  // JPEG形式に変換
-
-  compressedDataUrl = captureCanvas.toDataURL(
-    "image/jpeg",
-    0.8
-  );
-
-
-  // プレビュー表示
-
-  preview.src = compressedDataUrl;
-
-  preview.style.display = "block";
-
-
-  // 撮影後はカメラを停止
-
-  stopCamera();
-
-
-  cameraContainer.style.display = "none";
-
-  captureButton.style.display = "none";
-
-  startCameraButton.style.display = "none";
-
-  retakeButton.style.display = "block";
-
-
-  status.textContent =
-    "写真を準備しました。";
-
-}
-
-
-// ======================================
-// 撮り直し
-// ======================================
-
-function retakePhoto() {
-
-  compressedDataUrl = null;
-
-  preview.removeAttribute("src");
-
-  preview.style.display = "none";
-
-  startCamera();
-
-}
-
-
-// ======================================
-// 現在地を取得する
-// ======================================
-
-function getCurrentPosition() {
-
-  return new Promise((resolve, reject) => {
-
-    if (!navigator.geolocation) {
-
-      reject(
-        new Error(
-          "このブラウザでは位置情報を利用できません。"
-        )
+      context.drawImage(
+        image,
+        0,
+        0,
+        canvas.width,
+        canvas.height
       );
 
-      return;
+      resolve(canvas.toDataURL("image/jpeg", 0.45));
+    };
 
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("画像を読み込めませんでした。"));
+    };
+
+    image.src = objectUrl;
+  });
+}
+
+// 写真を選択したときの処理
+photoInput.addEventListener("change", async () => {
+  compressedDataUrl = null;
+
+  const file = photoInput.files?.[0];
+
+  if (!file) {
+    preview.style.display = "none";
+    status.textContent = "";
+    return;
+  }
+
+  try {
+    status.textContent = "写真を圧縮しています…";
+
+    compressedDataUrl = await compressPhoto(file);
+
+    preview.src = compressedDataUrl;
+    preview.style.display = "block";
+
+    status.textContent = "写真を準備しました。";
+
+  } catch (error) {
+    console.error("写真の準備エラー:", error);
+
+    status.textContent =
+      error.message || "写真の準備に失敗しました。";
+  }
+});
+
+// 現在地を取得する
+function getCurrentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(
+        new Error("このブラウザでは位置情報を利用できません。")
+      );
+      return;
     }
 
     navigator.geolocation.getCurrentPosition(
-
-      position => {
-
-        resolve(position.coords);
-
-      },
+      position => resolve(position.coords),
 
       error => {
-
         if (error.code === error.PERMISSION_DENIED) {
-
           reject(
-            new Error(
-              "位置情報の利用を許可してください。"
-            )
+            new Error("位置情報の利用を許可してください。")
           );
-
         } else if (error.code === error.TIMEOUT) {
-
           reject(
-            new Error(
-              "位置情報の取得がタイムアウトしました。"
-            )
+            new Error("位置情報の取得がタイムアウトしました。")
           );
-
         } else {
-
           reject(
-            new Error(
-              "位置情報を取得できませんでした。"
-            )
+            new Error("位置情報を取得できませんでした。")
           );
-
         }
-
       },
 
       {
         enableHighAccuracy: true,
         timeout: 15000
       }
-
     );
-
   });
-
 }
 
-
-// ======================================
 // 写真・大きさ・位置情報を保存する
-// ======================================
-
-async function sendPhoto() {
-
-  if (sendButton.disabled) {
-    return;
-  }
+sendButton.addEventListener("click", async () => {
+  if (sendButton.disabled) return;
 
   sendButton.disabled = true;
 
   try {
-
-    // 写真が撮影されているか確認
-
+    // 写真が選択されているか確認
     if (!compressedDataUrl) {
-
-      throw new Error(
-        "先に写真を撮影してください。"
-      );
-
+      throw new Error("先に写真を選択してください。");
     }
 
-
     // 対象物の大きさを取得
-
     const sizeInput = document.querySelector(
       'input[name="objectSize"]:checked'
     );
 
     if (!sizeInput) {
-
-      throw new Error(
-        "対象物の大きさを選択してください。"
-      );
-
+      throw new Error("対象物の大きさを選択してください。");
     }
 
     const selectedSize = sizeInput.value;
 
-
-    // ユーザー情報を作成・取得
-
-    const userId = await initializeUser();
-
-
     // 現在地を取得
-
-    status.textContent =
-      "位置情報を取得しています…";
+    status.textContent = "位置情報を取得しています…";
 
     const coords = await getCurrentPosition();
 
+    // テスト用ユーザーを登録
+    status.textContent = "テスト用ユーザーを登録しています…";
 
-    // データベースに写真を保存
+    const userResult = await createUser(dataConnect, {
+      lineUserId: `photo-test-${Date.now()}`,
+      displayName: "写真保存テスト",
+      userType: "volunteer"
+    });
 
+    const userId = userResult.data.user_insert.userId;
+
+    // 写真・位置情報・大きさを保存
     status.textContent =
-      "写真を保存しています…";
+      "写真と位置情報をデータベースに保存しています…";
 
+    const postResult = await createGarbagePost(dataConnect, {
+      userId: userId,
+      photoUrl: compressedDataUrl,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      comment: `対象物の大きさ：${selectedSize}`,
+      collectionStatus: "未回収"
+    });
 
-    const postResult = await createGarbagePost(
-      dataConnect,
-      {
-
-        userId: userId,
-
-        photoUrl: compressedDataUrl,
-
-        latitude: coords.latitude,
-
-        longitude: coords.longitude,
-
-        comment: `対象物の大きさ：${selectedSize}`,
-
-        collectionStatus: "未回収"
-
-      }
-    );
-
-
-    // 投稿IDを取得
-
-    const postId =
+    // 保存成功
+    status.textContent =
+      "投稿を保存できました。投稿ID：" +
       postResult.data.garbagePost_insert.postId;
 
-
-    status.textContent =
-      "投稿を保存できました。投稿ID：" + postId;
-
-
-    // ======================================
     // 入力内容をリセット
-    // ======================================
-
+    photoInput.value = "";
     compressedDataUrl = null;
 
     preview.removeAttribute("src");
-
     preview.style.display = "none";
-
-
-    cameraContainer.style.display = "none";
-
-    captureButton.style.display = "none";
-
-    retakeButton.style.display = "none";
-
-    startCameraButton.style.display = "block";
-
-
-    // カメラを停止
-
-    stopCamera();
-
-
-    // 大きさの選択を解除
 
     document.querySelectorAll(
       'input[name="objectSize"]'
     ).forEach(input => {
-
       input.checked = false;
-
     });
 
-
   } catch (error) {
-
     console.error("投稿保存エラー:", error);
 
     status.textContent =
@@ -486,46 +227,7 @@ async function sendPhoto() {
       (error.message || "原因不明のエラー");
 
   } finally {
-
+    // ログイン機能を使わないため、保存処理後はボタンを有効にする
     sendButton.disabled = false;
-
   }
-
-}
-
-
-// ======================================
-// イベント登録
-// ======================================
-
-startCameraButton.addEventListener(
-  "click",
-  startCamera
-);
-
-captureButton.addEventListener(
-  "click",
-  capturePhoto
-);
-
-retakeButton.addEventListener(
-  "click",
-  retakePhoto
-);
-
-sendButton.addEventListener(
-  "click",
-  sendPhoto
-);
-
-
-// ======================================
-// ページ読み込み時の処理
-// ======================================
-
-// LINEログインを行わず、直接画面を表示する
-
-cameraApp.style.display = "block";
-
-status.textContent =
-  "カメラを起動して撮影してください。";
+});

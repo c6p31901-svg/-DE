@@ -257,6 +257,7 @@
     </section>
 
     <!-- ⚙️ スクリプト（超軽量・瞬時描画＋DB連動＆ローカルデモ自動切替） -->
+    <script type="module" src="./database-loader.js"></script>
     <script>
         let map;
         let userMarker = null;
@@ -551,24 +552,8 @@
 
         // 🔄 本番 Firebase Data Connect (SQL Connect) から直接データを取得する
         async function fetchGarbagePostsFromDataConnect() {
-            const sdkUrl = location.hostname === 'beach-cleanup-14fd4.web.app'
-                ? "/assets/index.esm-B9HenvrP.js"
-                : "https://beach-cleanup-14fd4.web.app/assets/index.esm-B9HenvrP.js";
-            const sdk = await import(sdkUrl);
-            const firebaseConfig = {
-                apiKey: "AIzaSyCYDC_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
-                authDomain: "beach-cleanup-14fd4.firebaseapp.com",
-                projectId: "beach-cleanup-14fd4",
-                storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
-                messagingSenderId: "415491442995",
-                appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
-            };
-            let app;
-            try { app = sdk.m(); } catch (_) { app = sdk.g(firebaseConfig); }
-            const dc = sdk.l(app, sdk.t);
-            const res = await sdk.a(dc);
-            return res.data?.garbagePosts ?? [];
-        }
+    return await window.fetchGarbagePosts();
+}
 
         async function syncFromDatabase() {
             const syncLabel = document.getElementById('db-sync-status');

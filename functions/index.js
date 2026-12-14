@@ -16,7 +16,6 @@ const APP_URL = defineString("APP_URL");
 
 const REGION = "asia-northeast1";
 
-
 // ======================================
 // 共通関数
 // ======================================
@@ -32,18 +31,35 @@ function hashString(value) {
     .digest("hex");
 }
 
-function cookieOptions() {
-  return [
-    "Path=/",
-    "HttpOnly",
-    "Secure",
-    "SameSite=Lax",
-    "Max-Age=600"
-  ].join("; ");
+// Firebase Hostingから転送されるCookie
+// __sessionにstateとnonceをまとめて保存する
+function createSessionValue(state, nonce) {
+  const session = {
+    state,
+    nonce
+  };
+
+  return Buffer
+    .from(JSON.stringify(session))
+    .toString("base64url");
 }
 
-function getCookie(req, name) {
+// __sessionを取得する
+function getSession(req) {
   const cookieHeader = req.headers.cookie || "";
+
+  const cookieNames = cookieHeader
+    .split(";")
+    .map(cookie => cookie.split("=")[0].trim())
+    .filter(Boolean);
+
+  console.log("Cookie診断:", {
+    hasCookieHeader: Boolean(cookieHeader),
+    cookieNames: cookieNames,
+    sessionCount: cookieNames.filter(
+      name => name === "__session"
+    ).length
+  });
 
   const cookies = cookieHeader.split(";");
 
@@ -55,26 +71,50 @@ function getCookie(req, name) {
     const key = cookie.slice(0, index).trim();
     const value = cookie.slice(index + 1).trim();
 
-    if (key === name) {
-      return decodeURIComponent(value);
+    if (key !== "__session") continue;
+
+    try {
+      const decoded = decodeURIComponent(value);
+      const json = Buffer
+        .from(decoded, "base64url")
+        .toString("utf8");
+
+      const session = JSON.parse(json);
+
+      if (
+        typeof session.state !== "string" ||
+        typeof session.nonce !== "string"
+      ) {
+        return null;
+      }
+
+      return session;
+
+    } catch (error) {
+      console.error("セッションCookieの解析に失敗しました。");
+      return null;
     }
   }
 
   return null;
 }
 
+function sessionCookieOptions() {
+  return [
+    "Path=/",
+    "HttpOnly",
+    "Secure",
+    "SameSite=Lax",
+    "Max-Age=600"
+  ].join("; ");
+}
+
 function clearLoginCookies(res) {
   res.append(
     "Set-Cookie",
-    "line_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
-  );
-
-  res.append(
-    "Set-Cookie",
-    "line_nonce=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
+    "__session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"
   );
 }
-
 
 // ======================================
 // LINEログイン開始
@@ -85,33 +125,25 @@ app.get("/auth/line", (req, res) => {
   const state = randomString();
   const nonce = randomString();
 
-  res.append(
-    "Set-Cookie",
-    `line_state=${encodeURIComponent(state)}; ${cookieOptions()}`
-  );
+  const sessionValue = createSessionValue(state, nonce);
+
+  res.set("Cache-Control", "no-store");
 
   res.append(
     "Set-Cookie",
-    `line_nonce=${encodeURIComponent(nonce)}; ${cookieOptions()}`
+    `__session=${sessionValue}; ${sessionCookieOptions()}`
   );
 
   const redirectUri =
     `${APP_URL.value()}/auth/line/callback`;
 
   const params = new URLSearchParams({
-
     response_type: "code",
-
     client_id: LINE_CHANNEL_ID.value(),
-
     redirect_uri: redirectUri,
-
     state: state,
-
     scope: "openid profile",
-
     nonce: nonce
-
   });
 
   const loginUrl =
@@ -120,7 +152,6 @@ app.get("/auth/line", (req, res) => {
   res.redirect(302, loginUrl);
 
 });
-
 
 // ======================================
 // LINEログインのコールバック
@@ -133,8 +164,11 @@ app.get("/auth/line/callback", async (req, res) => {
     const code = req.query.code;
     const receivedState = req.query.state;
 
-    const savedState = getCookie(req, "line_state");
-    const savedNonce = getCookie(req, "line_nonce");
+    // __sessionからstateとnonceを取得
+    const session = getSession(req);
+
+    const savedState = session?.state;
+    const savedNonce = session?.nonce;
 
     if (
       typeof code !== "string" ||
@@ -142,6 +176,14 @@ app.get("/auth/line/callback", async (req, res) => {
       !savedState ||
       !savedNonce
     ) {
+      console.error("LINE認証情報チェック:", {
+        hasCode: typeof code === "string",
+        hasReceivedState: typeof receivedState === "string",
+        hasSession: Boolean(session),
+        hasSavedState: Boolean(savedState),
+        hasSavedNonce: Boolean(savedNonce)
+      });
+
       throw new Error("認証情報が不足しています。");
     }
 
@@ -156,7 +198,6 @@ app.get("/auth/line/callback", async (req, res) => {
     ) {
       throw new Error("stateの検証に失敗しました。");
     }
-
 
     // LINEの認可コードをトークンに交換
 
@@ -174,28 +215,27 @@ app.get("/auth/line/callback", async (req, res) => {
         },
 
         body: new URLSearchParams({
-
           grant_type: "authorization_code",
-
           code: code,
-
           redirect_uri: redirectUri,
-
           client_id: LINE_CHANNEL_ID.value(),
-
           client_secret: LINE_CHANNEL_SECRET.value()
-
         })
-
       }
     );
 
     const tokenData = await tokenResponse.json();
 
     if (!tokenResponse.ok || !tokenData.id_token) {
-      throw new Error("LINEトークンの取得に失敗しました。");
-    }
+  console.error("LINEトークン取得エラー:", {
+    status: tokenResponse.status,
+    error: tokenData.error || null,
+    errorDescription: tokenData.error_description || null,
+    hasIdToken: Boolean(tokenData.id_token)
+  });
 
+  throw new Error("LINEトークンの取得に失敗しました。");
+}
 
     // IDトークンをLINEに検証してもらう
 
@@ -210,32 +250,27 @@ app.get("/auth/line/callback", async (req, res) => {
         },
 
         body: new URLSearchParams({
-
           id_token: tokenData.id_token,
-
           client_id: LINE_CHANNEL_ID.value(),
-
           nonce: savedNonce
-
         })
-
       }
     );
 
     const profile = await verifyResponse.json();
 
     if (!verifyResponse.ok || !profile.sub) {
+      console.error("LINEユーザー情報検証エラー:", {
+        status: verifyResponse.status
+      });
+
       throw new Error("LINEユーザー情報の検証に失敗しました。");
     }
 
-
     // Firebase AuthenticationのUIDを作成
-
-    // LINEユーザーIDから固定のUIDを生成する
 
     const firebaseUid =
       "line_" + hashString(profile.sub);
-
 
     // Firebaseのカスタムトークンを発行
 
@@ -247,16 +282,13 @@ app.get("/auth/line/callback", async (req, res) => {
       }
     );
 
-
     // 認証用Cookieを削除
 
     clearLoginCookies(res);
 
-
     // キャッシュを禁止
 
     res.set("Cache-Control", "no-store");
-
 
     // カメラ画面へ移動
 
@@ -264,7 +296,6 @@ app.get("/auth/line/callback", async (req, res) => {
       `${APP_URL.value()}/camera.html#firebaseCustomToken=${encodeURIComponent(customToken)}`;
 
     res.redirect(302, destination);
-
 
   } catch (error) {
 
@@ -281,7 +312,6 @@ app.get("/auth/line/callback", async (req, res) => {
   }
 
 });
-
 
 // ======================================
 // Firebase Hostingから呼び出す

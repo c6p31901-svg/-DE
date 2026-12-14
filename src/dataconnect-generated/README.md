@@ -16,6 +16,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListAnnouncements*](#listannouncements)
   - [*ListNotifications*](#listnotifications)
   - [*ListVolunteerRequests*](#listvolunteerrequests)
+  - [*GetUserByFirebaseUid*](#getuserbyfirebaseuid)
 - [**Mutations**](#mutations)
   - [*CreateUser*](#createuser)
   - [*CreateGarbageCategory*](#creategarbagecategory)
@@ -890,6 +891,121 @@ executeQuery(ref).then((response) => {
 });
 ```
 
+## GetUserByFirebaseUid
+You can execute the `GetUserByFirebaseUid` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+getUserByFirebaseUid(vars: GetUserByFirebaseUidVariables, options?: ExecuteQueryOptions): QueryPromise<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+
+interface GetUserByFirebaseUidRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: GetUserByFirebaseUidVariables): QueryRef<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+}
+export const getUserByFirebaseUidRef: GetUserByFirebaseUidRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+getUserByFirebaseUid(dc: DataConnect, vars: GetUserByFirebaseUidVariables, options?: ExecuteQueryOptions): QueryPromise<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+
+interface GetUserByFirebaseUidRef {
+  ...
+  (dc: DataConnect, vars: GetUserByFirebaseUidVariables): QueryRef<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+}
+export const getUserByFirebaseUidRef: GetUserByFirebaseUidRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the getUserByFirebaseUidRef:
+```typescript
+const name = getUserByFirebaseUidRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface GetUserByFirebaseUidVariables {
+  firebaseUid: string;
+}
+```
+### Return Type
+Recall that executing the `GetUserByFirebaseUid` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `GetUserByFirebaseUidData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface GetUserByFirebaseUidData {
+  users: ({
+    userId: UUIDString;
+    firebaseUid?: string | null;
+    lineUserId?: string | null;
+    displayName?: string | null;
+    userType?: string | null;
+  } & User_Key)[];
+}
+```
+### Using `GetUserByFirebaseUid`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, getUserByFirebaseUid, GetUserByFirebaseUidVariables } from '@dataconnect/generated';
+
+// The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
+const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
+  firebaseUid: ..., 
+};
+
+// Call the `getUserByFirebaseUid()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await getUserByFirebaseUid(getUserByFirebaseUidVars);
+// Variables can be defined inline as well.
+const { data } = await getUserByFirebaseUid({ firebaseUid: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await getUserByFirebaseUid(dataConnect, getUserByFirebaseUidVars);
+
+console.log(data.users);
+
+// Or, you can use the `Promise` API.
+getUserByFirebaseUid(getUserByFirebaseUidVars).then((response) => {
+  const data = response.data;
+  console.log(data.users);
+});
+```
+
+### Using `GetUserByFirebaseUid`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, getUserByFirebaseUidRef, GetUserByFirebaseUidVariables } from '@dataconnect/generated';
+
+// The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
+const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
+  firebaseUid: ..., 
+};
+
+// Call the `getUserByFirebaseUidRef()` function to get a reference to the query.
+const ref = getUserByFirebaseUidRef(getUserByFirebaseUidVars);
+// Variables can be defined inline as well.
+const ref = getUserByFirebaseUidRef({ firebaseUid: ..., });
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = getUserByFirebaseUidRef(dataConnect, getUserByFirebaseUidVars);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.users);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.users);
+});
+```
+
 # Mutations
 
 There are two ways to execute a Data Connect Mutation using the generated Web SDK:
@@ -908,22 +1024,22 @@ Below are examples of how to use the `example` connector's generated functions t
 ## CreateUser
 You can execute the `CreateUser` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
 ```typescript
-createUser(vars?: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
+createUser(vars: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
 
 interface CreateUserRef {
   ...
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
+  (vars: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
 }
 export const createUserRef: CreateUserRef;
 ```
 You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
 ```typescript
-createUser(dc: DataConnect, vars?: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
+createUser(dc: DataConnect, vars: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
 
 interface CreateUserRef {
   ...
-  (dc: DataConnect, vars?: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
+  (dc: DataConnect, vars: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
 }
 export const createUserRef: CreateUserRef;
 ```
@@ -935,12 +1051,13 @@ console.log(name);
 ```
 
 ### Variables
-The `CreateUser` mutation has an optional argument of type `CreateUserVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+The `CreateUser` mutation requires an argument of type `CreateUserVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
 
 ```typescript
 export interface CreateUserVariables {
-  lineUserId?: string | null;
+  lineUserId: string;
   displayName?: string | null;
+  firebaseUid: string;
 }
 ```
 ### Return Type
@@ -958,19 +1075,18 @@ export interface CreateUserData {
 import { getDataConnect } from 'firebase/data-connect';
 import { connectorConfig, createUser, CreateUserVariables } from '@dataconnect/generated';
 
-// The `CreateUser` mutation has an optional argument of type `CreateUserVariables`:
+// The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ..., // optional
+  lineUserId: ..., 
   displayName: ..., // optional
+  firebaseUid: ..., 
 };
 
 // Call the `createUser()` function to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await createUser(createUserVars);
 // Variables can be defined inline as well.
-const { data } = await createUser({ lineUserId: ..., displayName: ..., });
-// Since all variables are optional for this mutation, you can omit the `CreateUserVariables` argument.
-const { data } = await createUser();
+const { data } = await createUser({ lineUserId: ..., displayName: ..., firebaseUid: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -991,18 +1107,17 @@ createUser(createUserVars).then((response) => {
 import { getDataConnect, executeMutation } from 'firebase/data-connect';
 import { connectorConfig, createUserRef, CreateUserVariables } from '@dataconnect/generated';
 
-// The `CreateUser` mutation has an optional argument of type `CreateUserVariables`:
+// The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ..., // optional
+  lineUserId: ..., 
   displayName: ..., // optional
+  firebaseUid: ..., 
 };
 
 // Call the `createUserRef()` function to get a reference to the mutation.
 const ref = createUserRef(createUserVars);
 // Variables can be defined inline as well.
-const ref = createUserRef({ lineUserId: ..., displayName: ..., });
-// Since all variables are optional for this mutation, you can omit the `CreateUserVariables` argument.
-const ref = createUserRef();
+const ref = createUserRef({ lineUserId: ..., displayName: ..., firebaseUid: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);

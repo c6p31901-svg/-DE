@@ -45,8 +45,9 @@ export interface CreateUserData {
 }
 
 export interface CreateUserVariables {
-  lineUserId?: string | null;
+  lineUserId: string;
   displayName?: string | null;
+  firebaseUid: string;
 }
 
 export interface DeleteGarbagePostData {
@@ -71,6 +72,20 @@ export interface GarbagePlace_Key {
 export interface GarbagePost_Key {
   postId: UUIDString;
   __typename?: 'GarbagePost_Key';
+}
+
+export interface GetUserByFirebaseUidData {
+  users: ({
+    userId: UUIDString;
+    firebaseUid?: string | null;
+    lineUserId?: string | null;
+    displayName?: string | null;
+    userType?: string | null;
+  } & User_Key)[];
+}
+
+export interface GetUserByFirebaseUidVariables {
+  firebaseUid: string;
 }
 
 export interface GpsActivityRecord_Key {
@@ -237,15 +252,15 @@ export interface VolunteerRequest_Key {
 
 interface CreateUserRef {
   /* Allow users to create refs without passing in DataConnect */
-  (vars?: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
+  (vars: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
   /* Allow users to pass in custom DataConnect instances */
-  (dc: DataConnect, vars?: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
+  (dc: DataConnect, vars: CreateUserVariables): MutationRef<CreateUserData, CreateUserVariables>;
   operationName: string;
 }
 export const createUserRef: CreateUserRef;
 
-export function createUser(vars?: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
-export function createUser(dc: DataConnect, vars?: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
+export function createUser(vars: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
+export function createUser(dc: DataConnect, vars: CreateUserVariables): MutationPromise<CreateUserData, CreateUserVariables>;
 
 interface CreateGarbageCategoryRef {
   /* Allow users to create refs without passing in DataConnect */
@@ -402,4 +417,16 @@ export const listVolunteerRequestsRef: ListVolunteerRequestsRef;
 
 export function listVolunteerRequests(options?: ExecuteQueryOptions): QueryPromise<ListVolunteerRequestsData, undefined>;
 export function listVolunteerRequests(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListVolunteerRequestsData, undefined>;
+
+interface GetUserByFirebaseUidRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: GetUserByFirebaseUidVariables): QueryRef<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: GetUserByFirebaseUidVariables): QueryRef<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+  operationName: string;
+}
+export const getUserByFirebaseUidRef: GetUserByFirebaseUidRef;
+
+export function getUserByFirebaseUid(vars: GetUserByFirebaseUidVariables, options?: ExecuteQueryOptions): QueryPromise<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
+export function getUserByFirebaseUid(dc: DataConnect, vars: GetUserByFirebaseUidVariables, options?: ExecuteQueryOptions): QueryPromise<GetUserByFirebaseUidData, GetUserByFirebaseUidVariables>;
 

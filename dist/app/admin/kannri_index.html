@@ -3,17 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>海岸美化財団 管理者ダッシュボード</title>
-  <link rel="stylesheet" href="style.css">
+  <title>海岸美化財団 管理者ダッシュボード</title>
   <!-- 投稿マップで使用するLeafletの地図ライブラリ -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <style>
-    /* 投稿マップの下に表示される投稿一覧（例：注射器のような物）を非表示にする */
-    #priority-list {
-      display: none !important;
-    }
-  </style>
+  <style>#priority-list{display:none!important}</style>
+  <script type="module" crossorigin src="/assets/app/admin/kannri_index-DxoPufOH.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-B0FHMKt8.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-DwZOXrYg.js">
+  <link rel="modulepreload" crossorigin href="/assets/firebase-vJwlB2mo.js">
+  <link rel="stylesheet" crossorigin href="/assets/kannri_index-BmDAbkfi.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -38,7 +37,14 @@
       </div>
       <div class="top-actions">
         <span class="today" id="today-label"></span>
-        <div class="admin-label"><strong>財団管理者画面</strong><small></small></div>
+        <div class="admin-label">
+          <strong>財団管理者画面</strong>
+          <small>ログイン中</small>
+        </div>
+
+        <button id="logout-button" class="outline">
+          ログアウト
+        </button>
       </div>
     </header>
 
@@ -123,7 +129,6 @@
     <form method="dialog"><button class="dialog-close" aria-label="閉じる">×</button></form>
     <div id="detail-content"></div>
   </dialog>
-  <div id="toast" class="toast" role="status"></div>
-  <script type="module" src="app.js"></script>
+  <div id="toast" class="toast" role="status"></div>
 </body>
 </html>
