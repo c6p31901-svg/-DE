@@ -293,7 +293,7 @@ app.get("/auth/line/callback", async (req, res) => {
     // カメラ画面へ移動
 
     const destination =
-      `${APP_URL.value()}/camera.html#firebaseCustomToken=${encodeURIComponent(customToken)}`;
+      `${APP_URL.value()}/camera/camera.html#firebaseCustomToken=${encodeURIComponent(customToken)}`;
 
     res.redirect(302, destination);
 

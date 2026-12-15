@@ -43,6 +43,8 @@ mutation CreateGarbageCategory(
 # 回収状況は投稿テーブルで管理
 # ==========================================
 
+
+
 mutation CreateGarbagePost(
   $userId: UUID!
   $photoUrl: String
@@ -52,7 +54,20 @@ mutation CreateGarbagePost(
   $garbageSize: String
   $hazardous: Boolean
   $aiResult: String
-) @auth(level: USER) {
+) @auth(level: USER) @transaction {
+  query @redact {
+    user(key: { userId: $userId })
+      @check(
+        expr: "this != null",
+        message: "ユーザーが見つかりません"
+      ) {
+      firebaseUid @check(
+        expr: "this == auth.uid",
+        message: "自分のユーザー情報からのみ投稿できます"
+      )
+    }
+  }
+
   garbagePost_insert(
     data: {
       user: { userId: $userId }
@@ -67,6 +82,8 @@ mutation CreateGarbagePost(
     }
   )
 }
+
+
 
 
 # ==========================================

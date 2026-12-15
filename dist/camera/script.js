@@ -8,7 +8,7 @@ import {
 } from "../src/dataconnect-generated/esm/index.esm.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDCU_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
+  apiKey: "AIzaSyCYDC_cEmV1ElV6gFqph5ieGS9akQ8v9tg",
   authDomain: "beach-cleanup-14fd4.firebaseapp.com",
   projectId: "beach-cleanup-14fd4",
   storageBucket: "beach-cleanup-14fd4.firebasestorage.app",

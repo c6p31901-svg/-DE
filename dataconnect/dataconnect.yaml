@@ -1,6 +1,8 @@
+
 specVersion: "v1"
 serviceId: "beach-cleanup-server"
 location: "asia-northeast1"
+
 schemas:
   - source: "./schema"
     datasource:
@@ -8,6 +10,7 @@ schemas:
         database: "fdcdb"
         cloudSql:
           instanceId: "beach-cleanup-server-fdc"
-          # schemaValidation: "STRICT"     # STRICT mode makes Postgres schema match Data Connect exactly.
-          # schemaValidation: "COMPATIBLE" # COMPATIBLE mode makes Postgres schema compatible with Data Connect.
-connectorDirs: ["./example"]
+          schemaValidation: "COMPATIBLE"
+
+connectorDirs:
+  - "./example"

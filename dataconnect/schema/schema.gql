@@ -9,7 +9,7 @@ type User @table(name: "users", key: ["userId"]) {
   displayName: String @col(name: "display_name")
   userType: String @col(name: "user_type")
   registeredAt: Timestamp! @default(expr: "request.time") @col(name: "registered_at")
-  firebaseUid: String @col(name: "firebase_uid")
+  firebaseUid: String @col(name: "firebase_uid") @unique(indexName: "users_firebase_uid_unique")
 }
 
 
@@ -33,7 +33,8 @@ type GarbagePost @table(name: "garbage_posts", key: ["postId"]) {
   postId: UUID! @default(expr: "uuidV4()") @col(name: "post_id")
 
   user: User!
-  category: GarbageCategory
+  category: GarbageCategory @ref(fields: "categoryId")
+  categoryId: UUID @col(name: "category_id")
 
   photoUrl: String @col(name: "photo_url")
   latitude: Float!

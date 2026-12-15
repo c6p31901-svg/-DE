@@ -20,7 +20,7 @@ import {
 // ======================================
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDCU_cEmV1ElV6GqFqph5ieGS9akQ8v9tg",
+  apiKey: "AIzaSyCYDC_cEmV1ElV6gFqph5ieGS9akQ8v9tg",
   authDomain: "beach-cleanup-14fd4.firebaseapp.com",
   projectId: "beach-cleanup-14fd4",
   storageBucket: "beach-cleanup-14fd4.firebasestorage.app",
@@ -514,7 +514,20 @@ async function initializeLogin() {
           console.log("LINE表示名:", displayName);
 
           status.textContent =
-            `${displayName} さん、ログインしました。撮影できます。`;
+  `${displayName} さん、ログインしました。ユーザー情報を確認しています…`;
+
+try {
+  await initializeUser();
+
+  status.textContent =
+    `${displayName} さん、ログインしました。撮影できます。`;
+
+} catch (error) {
+  console.error("DBユーザー取得・登録エラー:", error);
+
+  status.textContent =
+    `${displayName} さん、ログインしましたが、DB登録に失敗しました。`;
+}
 
         } catch (error) {
 
