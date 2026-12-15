@@ -53,6 +53,8 @@ const cameraContainer = document.getElementById("cameraContainer");
 const captureCanvas = document.getElementById("captureCanvas");
 const cameraApp = document.getElementById("cameraApp");
 const loginButton = document.getElementById("lineLoginButton");
+const loginScreen = document.getElementById("loginScreen");
+const loginStatus = document.getElementById("loginStatus");
 
 
 // ======================================
@@ -454,7 +456,12 @@ sendButton.addEventListener("click", sendPhoto);
 // LINEログインボタン
 if (loginButton) {
   loginButton.addEventListener("click", () => {
-    location.href = "/auth/line";
+    const params = new URLSearchParams(location.search);
+    const returnTo = params.get("returnTo") === "map"
+      ? "?returnTo=map"
+      : "";
+
+    location.href = `/auth/line${returnTo}`;
   });
 }
 
@@ -465,9 +472,11 @@ if (loginButton) {
 
 async function initializeLogin() {
 
+  const returnToMap =
+    new URLSearchParams(location.search).get("returnTo") === "map";
+
   try {
 
-    // URLからFirebaseカスタムトークンを取得
     const params = new URLSearchParams(
       location.hash.substring(1)
     );
@@ -475,15 +484,10 @@ async function initializeLogin() {
     const customToken =
       params.get("firebaseCustomToken");
 
-    // トークンがある場合はFirebaseにログイン
     if (customToken) {
 
-      await signInWithCustomToken(
-        auth,
-        customToken
-      );
+      await signInWithCustomToken(auth, customToken);
 
-      // URLからトークンを消去
       history.replaceState(
         null,
         "",
@@ -491,77 +495,68 @@ async function initializeLogin() {
       );
     }
 
-    // Firebaseログイン状態を確認
-    onAuthStateChanged(auth, async (user) => {
+    // Firebaseの認証状態を復元
+    await auth.authStateReady();
 
-      if (user) {
+    const user = auth.currentUser;
 
-        if (loginButton) {
-          loginButton.style.display = "none";
-        }
+    // 未ログイン
+    if (!user) {
 
-        cameraApp.style.display = "block";
+      stopCamera();
 
-        try {
+      cameraApp.style.display = "none";
+      loginScreen.style.display = "block";
 
-          const tokenResult =
-            await user.getIdTokenResult();
+      loginStatus.textContent = "";
 
-          const displayName =
-            tokenResult.claims.lineDisplayName || "ユーザー";
+      return;
+    }
 
-          console.log("Firebase UID:", user.uid);
-          console.log("LINE表示名:", displayName);
+    // ログイン済み
+    // 地図へ戻る場合はカメラ画面を表示しない
+    if (returnToMap) {
 
-          status.textContent =
-  `${displayName} さん、ログインしました。ユーザー情報を確認しています…`;
+      cameraApp.style.display = "none";
+      loginScreen.style.display = "none";
 
-try {
-  await initializeUser();
+    } else {
 
-  status.textContent =
-    `${displayName} さん、ログインしました。撮影できます。`;
+      loginScreen.style.display = "none";
+      cameraApp.style.display = "block";
+    }
 
-} catch (error) {
-  console.error("DBユーザー取得・登録エラー:", error);
+    const tokenResult = await user.getIdTokenResult();
 
-  status.textContent =
-    `${displayName} さん、ログインしましたが、DB登録に失敗しました。`;
-}
+    const displayName =
+      tokenResult.claims.lineDisplayName || "ユーザー";
 
-        } catch (error) {
+    console.log("Firebase UID:", user.uid);
+    console.log("LINE表示名:", displayName);
 
-          console.error("ユーザー情報取得エラー:", error);
+    // DBユーザー情報を確認
+    await initializeUser();
 
-          status.textContent =
-            "ユーザー情報を取得できませんでした。";
-        }
+    // 地図へ戻る
+    if (returnToMap) {
+      location.replace("/app/index.html");
+      return;
+    }
 
-      } else {
-
-        cameraApp.style.display = "none";
-
-        if (loginButton) {
-          loginButton.style.display = "block";
-        }
-
-        status.textContent =
-          "LINEログインを行ってください。";
-      }
-    });
+    status.textContent =
+      `${displayName} さん、ログインしました。撮影できます。`;
 
   } catch (error) {
 
-    console.error("ログインエラー:", error);
+    console.error("ログイン処理エラー:", error);
 
-    status.textContent =
-      "LINEログインに失敗しました。もう一度お試しください。";
+    stopCamera();
 
     cameraApp.style.display = "none";
+    loginScreen.style.display = "block";
 
-    if (loginButton) {
-      loginButton.style.display = "block";
-    }
+    loginStatus.textContent =
+      "ログイン処理に失敗しました。もう一度お試しください。";
   }
 }
 
@@ -570,13 +565,9 @@ try {
 // ページ読み込み時
 // ======================================
 
-// ログイン前はカメラ画面を表示しない
 cameraApp.style.display = "none";
+loginScreen.style.display = "none";
 
-if (loginButton) {
-  loginButton.style.display = "block";
-}
-
-status.textContent = "LINEログインを行ってください。";
+status.textContent = "ログイン状態を確認しています…";
 
 initializeLogin();

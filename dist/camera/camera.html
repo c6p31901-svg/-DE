@@ -8,10 +8,10 @@
 
     <title>写真・位置情報記録</title>
 
-  <script type="module" crossorigin src="/assets/camera/camera-Co_fd804.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/index.esm-B0FHMKt8.js">
-  <link rel="modulepreload" crossorigin href="/assets/index.esm-DwZOXrYg.js">
-  <link rel="stylesheet" crossorigin href="/assets/camera-DOn9Jo-X.css">
+  <script type="module" crossorigin src="/assets/camera/camera-BRqNTJr9.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-Drwa7HtR.js">
+  <link rel="stylesheet" crossorigin href="/assets/camera-DTDV9Y-K.css">
 </head>
 
 <body>
@@ -20,12 +20,18 @@
 
         <h1>写真・位置情報記録</h1>
 
-        <button
-    type="button"
-    id="lineLoginButton"
->
-    LINEでログイン
-</button>
+                <!-- 未ログイン画面 -->
+        <section id="loginScreen" style="display:none;">
+            <h2>ログインしますか？</h2>
+            <p>ごみを投稿するにはLINEログインが必要です。</p>
+            <p id="loginStatus"></p>
+            <button type="button" id="lineLoginButton">
+                LINEでログインする
+            </button>
+        </section>
+<!-- ログイン後の投稿画面 -->
+        <div id="cameraApp" style="display:none;">
+            <p id="status"></p>
 
 
         <p>
@@ -55,7 +61,7 @@
 
             <!-- カメラ画面 -->
 
-            <div id="cameraApp">
+            <div id="cameraPreviewArea">
 
                 <div
                     id="cameraContainer"
@@ -194,11 +200,10 @@
         </button>
 
 
-        <!-- 処理状況 -->
-
-        <p id="status"></p>
+        
 
 
+        </div>
     </main>
 
 

@@ -33,10 +33,11 @@ function hashString(value) {
 
 // Firebase Hostingから転送されるCookie
 // __sessionにstateとnonceをまとめて保存する
-function createSessionValue(state, nonce) {
+function createSessionValue(state, nonce, returnTo) {
   const session = {
     state,
-    nonce
+    nonce,
+    returnTo
   };
 
   return Buffer
@@ -125,7 +126,15 @@ app.get("/auth/line", (req, res) => {
   const state = randomString();
   const nonce = randomString();
 
-  const sessionValue = createSessionValue(state, nonce);
+  const returnTo = req.query.returnTo === "map"
+    ? "map"
+    : "camera";
+
+  const sessionValue = createSessionValue(
+    state,
+    nonce,
+    returnTo
+  );
 
   res.set("Cache-Control", "no-store");
 
@@ -290,10 +299,15 @@ app.get("/auth/line/callback", async (req, res) => {
 
     res.set("Cache-Control", "no-store");
 
-    // カメラ画面へ移動
+    // Firebase認証はカメラ画面で完了させる
+    // mapから来た場合はreturnTo=mapを引き継ぐ
+
+    const returnTo = session.returnTo === "map"
+      ? "?returnTo=map"
+      : "";
 
     const destination =
-      `${APP_URL.value()}/camera/camera.html#firebaseCustomToken=${encodeURIComponent(customToken)}`;
+      `${APP_URL.value()}/camera/camera.html${returnTo}#firebaseCustomToken=${encodeURIComponent(customToken)}`;
 
     res.redirect(302, destination);
 

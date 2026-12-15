@@ -218,6 +218,14 @@ export interface ListVolunteerRequestsData {
   } & VolunteerRequest_Key)[];
 }
 
+export interface MarkGarbagePostCollectedByUserData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+
+export interface MarkGarbagePostCollectedByUserVariables {
+  postId: UUIDString;
+}
+
 export interface MarkGarbagePostCollectedData {
   garbagePost_update?: GarbagePost_Key | null;
 }
@@ -321,6 +329,18 @@ export const markGarbagePostUncollectedRef: MarkGarbagePostUncollectedRef;
 
 export function markGarbagePostUncollected(vars: MarkGarbagePostUncollectedVariables): MutationPromise<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
 export function markGarbagePostUncollected(dc: DataConnect, vars: MarkGarbagePostUncollectedVariables): MutationPromise<MarkGarbagePostUncollectedData, MarkGarbagePostUncollectedVariables>;
+
+interface MarkGarbagePostCollectedByUserRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePostCollectedByUserVariables): MutationRef<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkGarbagePostCollectedByUserVariables): MutationRef<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+  operationName: string;
+}
+export const markGarbagePostCollectedByUserRef: MarkGarbagePostCollectedByUserRef;
+
+export function markGarbagePostCollectedByUser(vars: MarkGarbagePostCollectedByUserVariables): MutationPromise<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+export function markGarbagePostCollectedByUser(dc: DataConnect, vars: MarkGarbagePostCollectedByUserVariables): MutationPromise<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
 
 interface ListUsersRef {
   /* Allow users to create refs without passing in DataConnect */

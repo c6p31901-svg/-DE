@@ -155,3 +155,52 @@ mutation MarkGarbagePostUncollected(
     }
   )
 }
+
+
+# ==========================================
+# 投稿を回収済みに変更（一般ログイン利用者用）
+# Firebase UIDから回収者をサーバー側で特定
+# ==========================================
+
+mutation MarkGarbagePostCollectedByUser(
+  $postId: UUID!
+) @auth(level: USER) @transaction {
+
+  # ログイン中のFirebase UIDに一致するDBユーザーを取得
+  currentUser: query
+    @check(
+      expr: "response.currentUser.users.size() > 0",
+      message: "ログインユーザーのDB登録情報が見つかりません"
+    )
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+    }) {
+      userId
+    }
+  }
+
+  # 対象投稿が未回収であることを確認
+  targetPost: query @redact {
+    garbagePost(key: {
+      postId: $postId
+    }) @check(
+      expr: "this.collectionStatus == '未回収'",
+      message: "この投稿は既に回収済みか、存在しません"
+    ) {
+      collectionStatus
+    }
+  }
+
+  # 回収者IDはサーバー側で取得したユーザーIDを使用
+  garbagePost_update(
+    key: {
+      postId: $postId
+    }
+    data: {
+      collectionStatus: "回収済み"
+      collectedAt_expr: "request.time"
+      collectorId_expr: "response.currentUser.users[0].userId"
+    }
+  )
+}

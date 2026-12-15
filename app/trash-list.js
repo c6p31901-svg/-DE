@@ -107,7 +107,7 @@ async function loadTrashPosts() {
     }
 
     trashList.innerHTML =
-        '<p class="text-slate-600">投稿を読み込んでいます...</p>';
+        '<p class="text-slate-300">投稿を読み込んでいます...</p>';
 
     try {
         const result = await listGarbagePosts(dataConnect);
@@ -115,7 +115,7 @@ async function loadTrashPosts() {
 
         if (posts.length === 0) {
             trashList.innerHTML =
-                '<p class="text-slate-600">投稿はまだありません。</p>';
+                '<p class="text-slate-300">投稿はまだありません。</p>';
             return;
         }
 
@@ -134,16 +134,16 @@ async function loadTrashPosts() {
                     >
                 `
                 : `
-                    <div class="w-36 h-28 bg-slate-200
+                    <div class="w-36 h-28 bg-slate-700
                                 flex items-center justify-center
-                                rounded text-slate-600">
+                                rounded text-slate-300">
                         写真なし
                     </div>
                 `;
 
             return `
                 <article class="flex flex-col sm:flex-row gap-4
-                                pb-6 border-b border-slate-300">
+                                pb-6 border-b border-slate-700">
 
                     <div class="shrink-0">
                         ${photo}
@@ -199,7 +199,7 @@ async function loadTrashPosts() {
         console.error("投稿一覧の取得に失敗しました:", error);
 
         trashList.innerHTML = `
-            <p class="text-red-600">
+            <p class="text-red-300">
                 投稿を読み込めませんでした。
                 F12のConsoleを確認してください。
             </p>

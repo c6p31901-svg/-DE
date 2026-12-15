@@ -24,6 +24,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*DeleteGarbagePost*](#deletegarbagepost)
   - [*MarkGarbagePostCollected*](#markgarbagepostcollected)
   - [*MarkGarbagePostUncollected*](#markgarbagepostuncollected)
+  - [*MarkGarbagePostCollectedByUser*](#markgarbagepostcollectedbyuser)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `example`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -1699,6 +1700,115 @@ const ref = markGarbagePostUncollectedRef({ postId: ..., });
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
 const ref = markGarbagePostUncollectedRef(dataConnect, markGarbagePostUncollectedVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.garbagePost_update);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePost_update);
+});
+```
+
+## MarkGarbagePostCollectedByUser
+You can execute the `MarkGarbagePostCollectedByUser` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+markGarbagePostCollectedByUser(vars: MarkGarbagePostCollectedByUserVariables): MutationPromise<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+
+interface MarkGarbagePostCollectedByUserRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePostCollectedByUserVariables): MutationRef<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+}
+export const markGarbagePostCollectedByUserRef: MarkGarbagePostCollectedByUserRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+markGarbagePostCollectedByUser(dc: DataConnect, vars: MarkGarbagePostCollectedByUserVariables): MutationPromise<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+
+interface MarkGarbagePostCollectedByUserRef {
+  ...
+  (dc: DataConnect, vars: MarkGarbagePostCollectedByUserVariables): MutationRef<MarkGarbagePostCollectedByUserData, MarkGarbagePostCollectedByUserVariables>;
+}
+export const markGarbagePostCollectedByUserRef: MarkGarbagePostCollectedByUserRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the markGarbagePostCollectedByUserRef:
+```typescript
+const name = markGarbagePostCollectedByUserRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface MarkGarbagePostCollectedByUserVariables {
+  postId: UUIDString;
+}
+```
+### Return Type
+Recall that executing the `MarkGarbagePostCollectedByUser` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `MarkGarbagePostCollectedByUserData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface MarkGarbagePostCollectedByUserData {
+  garbagePost_update?: GarbagePost_Key | null;
+}
+```
+### Using `MarkGarbagePostCollectedByUser`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, markGarbagePostCollectedByUser, MarkGarbagePostCollectedByUserVariables } from '@dataconnect/generated';
+
+// The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
+const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
+  postId: ..., 
+};
+
+// Call the `markGarbagePostCollectedByUser()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await markGarbagePostCollectedByUser(markGarbagePostCollectedByUserVars);
+// Variables can be defined inline as well.
+const { data } = await markGarbagePostCollectedByUser({ postId: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await markGarbagePostCollectedByUser(dataConnect, markGarbagePostCollectedByUserVars);
+
+console.log(data.garbagePost_update);
+
+// Or, you can use the `Promise` API.
+markGarbagePostCollectedByUser(markGarbagePostCollectedByUserVars).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePost_update);
+});
+```
+
+### Using `MarkGarbagePostCollectedByUser`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, markGarbagePostCollectedByUserRef, MarkGarbagePostCollectedByUserVariables } from '@dataconnect/generated';
+
+// The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
+const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
+  postId: ..., 
+};
+
+// Call the `markGarbagePostCollectedByUserRef()` function to get a reference to the mutation.
+const ref = markGarbagePostCollectedByUserRef(markGarbagePostCollectedByUserVars);
+// Variables can be defined inline as well.
+const ref = markGarbagePostCollectedByUserRef({ postId: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = markGarbagePostCollectedByUserRef(dataConnect, markGarbagePostCollectedByUserVars);
 
 // Call `executeMutation()` on the reference to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.

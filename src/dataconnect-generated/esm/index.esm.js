@@ -82,6 +82,18 @@ export function markGarbagePostUncollected(dcOrVars, vars) {
   return executeMutation(markGarbagePostUncollectedRef(dcInstance, inputVars));
 }
 
+export const markGarbagePostCollectedByUserRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePostCollectedByUser', inputVars);
+}
+markGarbagePostCollectedByUserRef.operationName = 'MarkGarbagePostCollectedByUser';
+
+export function markGarbagePostCollectedByUser(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePostCollectedByUserRef(dcInstance, inputVars));
+}
+
 export const listUsersRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();

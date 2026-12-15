@@ -17,12 +17,18 @@
 
         <h1>写真・位置情報記録</h1>
 
-        <button
-    type="button"
-    id="lineLoginButton"
->
-    LINEでログイン
-</button>
+                <!-- 未ログイン画面 -->
+        <section id="loginScreen" style="display:none;">
+            <h2>ログインしますか？</h2>
+            <p>ごみを投稿するにはLINEログインが必要です。</p>
+            <p id="loginStatus"></p>
+            <button type="button" id="lineLoginButton">
+                LINEでログインする
+            </button>
+        </section>
+<!-- ログイン後の投稿画面 -->
+        <div id="cameraApp" style="display:none;">
+            <p id="status"></p>
 
 
         <p>
@@ -52,7 +58,7 @@
 
             <!-- カメラ画面 -->
 
-            <div id="cameraApp">
+            <div id="cameraPreviewArea">
 
                 <div
                     id="cameraContainer"
@@ -191,11 +197,10 @@
         </button>
 
 
-        <!-- 処理状況 -->
-
-        <p id="status"></p>
+        
 
 
+        </div>
     </main>
 
 
