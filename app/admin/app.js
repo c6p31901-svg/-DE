@@ -1,4 +1,3 @@
-
 import { auth, dataConnect, functions } from "./firebase.js";
 import { httpsCallable } from "firebase/functions";
 
@@ -1505,6 +1504,7 @@ function refresh() {
   renderPriority();
   renderDanger();
   renderBags();
+  updateExportSummary();
 }
 
 // お知らせ
@@ -1524,38 +1524,687 @@ $("#notice-form").addEventListener("submit", e => {
   showToast("お知らせをデモ画面に追加しました");
 });
 
-// CSV出力
-$("#export-btn").addEventListener("click", () => {
-  const header = [
-    "投稿ID",
-    "投稿日時",
-    "場所",
-    "ごみ情報",
-    "コメント",
-    "優先度",
-    "状態",
-    "回収者",
-    "回収日時"
-  ];
+// CSV・報告書共通処理
+// 投稿データの取得状態
+let reportDataState = "loading";
+let reportLoadVersion = 0;
 
-  const rows = reports.map(r => [
-    r.dbPostId || r.id,
-    r.date,
-    r.place,
-    r.type,
-    r.comment,
-    r.priority,
-    r.status,
-    r.collectorName || "",
-    r.collectedAt || ""
-  ]);
+function getExportDateKey(value) {
+  if (!value) return "";
 
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const parts = new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+
+  const get = type =>
+    parts.find(p => p.type === type)?.value || "";
+
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+// 出力条件の取得
+function getExportConditions() {
+  return {
+    start: $("#export-start-date").value,
+    end: $("#export-end-date").value,
+    status: $("#export-status").value,
+    danger: $("#export-danger").value
+  };
+}
+
+// 出力対象の絞り込み
+function getExportReports() {
+  if (reportDataState !== "ready") return null;
+  const conditions = getExportConditions();
+
+  if (
+    conditions.start &&
+    conditions.end &&
+    conditions.start > conditions.end
+  ) {
+    return null;
+  }
+
+  return reports.filter(r => {
+    // デモ投稿を除外
+    if (!r.dbPostId) return false;
+
+    const date = getExportDateKey(r.postedAt);
+
+    if ((conditions.start || conditions.end) && !date) {
+      return false;
+    }
+
+    if (conditions.start && date < conditions.start) {
+      return false;
+    }
+
+    if (conditions.end && date > conditions.end) {
+      return false;
+    }
+
+    if (
+      conditions.status === "uncollected" &&
+      r.status === "回収済み"
+    ) {
+      return false;
+    }
+
+    if (
+      conditions.status === "回収済み" &&
+      r.status !== "回収済み"
+    ) {
+      return false;
+    }
+
+    if (conditions.danger === "danger" && !r.danger) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+// 出力対象件数の表示
+function updateExportSummary() {
+  const summary = $("#export-summary");
+  const button = $("#export-btn");
+  const reportButton = $("#create-report-btn");
+
+  if (!summary || !button) return;
+
+  if (reportDataState !== "ready") {
+    summary.textContent =
+      reportDataState === "loading"
+        ? "投稿データを読み込んでいます..."
+        : "投稿データの取得に失敗しました。画面を再読み込みしてください。";
+
+    button.disabled = true;
+    if (reportButton) reportButton.disabled = true;
+    return;
+  }
+
+  const rows = getExportReports();
+
+  if (rows === null) {
+    summary.textContent =
+      "開始日は終了日以前の日付を指定してください。";
+
+    button.disabled = true;
+    if (reportButton) reportButton.disabled = true;
+    return;
+  }
+
+  const collected = rows.filter(
+    r => r.status === "回収済み"
+  ).length;
+
+  const danger = rows.filter(r => r.danger).length;
+
+  summary.textContent =
+    `出力対象：${rows.length}件` +
+    ` ／ 回収済み：${collected}件` +
+    ` ／ 未回収：${rows.length - collected}件` +
+    ` ／ 危険物の疑い：${danger}件`;
+
+  button.disabled = rows.length === 0;
+  if (reportButton) reportButton.disabled = rows.length === 0;
+}
+
+// CSVの数式インジェクション対策
+// 報告書用の自動集計
+function buildReportStatistics(rows) {
+  const total = rows.length;
+
+  const collected = rows.filter(
+    r => r.status === "回収済み"
+  ).length;
+
+  const uncollected = total - collected;
+
+  const collectionRate =
+    total > 0 ? (collected / total * 100).toFixed(1) : null;
+
+  // 危険物の対応状況
+  const dangerRows = rows.filter(r => r.danger);
+
+  const dangerCollected = dangerRows.filter(
+    r => r.status === "回収済み"
+  ).length;
+
+  // ごみの種類別集計
+  const typeCounts = new Map();
+
+  // 日別集計
+  const dailyCounts = new Map();
+
+  // 回収担当者別集計
+  const collectorCounts = new Map();
+
+  rows.forEach(r => {
+    const types = [
+      ...new Set(
+        String(r.type || "ごみ投稿")
+          .split(/[、,，]/)
+          .map(type => type.trim())
+          .filter(Boolean)
+      )
+    ];
+
+    types.forEach(type => {
+      typeCounts.set(
+        type,
+        (typeCounts.get(type) || 0) + 1
+      );
+    });
+
+    const date =
+      getExportDateKey(r.postedAt) || "日時不明";
+
+    if (!dailyCounts.has(date)) {
+      dailyCounts.set(date, {
+        date,
+        total: 0,
+        collected: 0,
+        uncollected: 0
+      });
+    }
+
+    const daily = dailyCounts.get(date);
+
+    daily.total++;
+
+    if (r.status === "回収済み") {
+      daily.collected++;
+
+      const collector =
+        r.collectorName || "担当者不明";
+
+      collectorCounts.set(
+        collector,
+        (collectorCounts.get(collector) || 0) + 1
+      );
+    } else {
+      daily.uncollected++;
+    }
+  });
+
+  return {
+    total,
+    collected,
+    uncollected,
+    collectionRate,
+
+    dangerTotal: dangerRows.length,
+    dangerCollected,
+    dangerUncollected:
+      dangerRows.length - dangerCollected,
+
+    types: Array.from(
+      typeCounts,
+      ([name, count]) => ({ name, count })
+    ).sort((a, b) => b.count - a.count),
+
+    daily: Array.from(dailyCounts.values())
+      .sort((a, b) => a.date.localeCompare(b.date)),
+
+    collectors: Array.from(
+      collectorCounts,
+      ([name, count]) => ({ name, count })
+    ).sort((a, b) => b.count - a.count)
+  };
+}
+
+// 報告書の表を生成
+function createReportTable(headers, rows) {
+  const head = headers.map(value =>
+    `<th>${escapeHtml(String(value ?? ""))}</th>`
+  ).join("");
+
+  const body = rows.length
+    ? rows.map(row => `
+        <tr>
+          ${row.map(value =>
+            `<td>${escapeHtml(String(value ?? ""))}</td>`
+          ).join("")}
+        </tr>
+      `).join("")
+    : `<tr><td colspan="${headers.length}">該当データなし</td></tr>`;
+
+  return `
+    <table>
+      <thead><tr>${head}</tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  `;
+}
+
+// 報告書プレビュー
+function openActivityReport() {
+  const rows = getExportReports();
+
+  if (rows === null || rows.length === 0) {
+    showToast("報告書の出力条件を確認してください");
+    return;
+  }
+
+  const stats = buildReportStatistics(rows);
+  const conditions = getExportConditions();
+
+  const period =
+    `${conditions.start || "指定なし"} ～ ${conditions.end || "指定なし"}`;
+
+  const statusText =
+    conditions.status === "all"
+      ? "すべて"
+      : conditions.status === "uncollected"
+        ? "未回収"
+        : "回収済み";
+
+  const dangerText =
+    conditions.danger === "danger"
+      ? "危険物の疑いあり"
+      : "すべて";
+
+  const rate = stats.collectionRate === null
+    ? "算出不可"
+    : `${stats.collectionRate}%`;
+
+  const maxCount = Math.max(
+    1,
+    ...stats.types.map(item => item.count)
+  );
+
+  const typeChart = stats.types.map(item => `
+    <div class="chart-row">
+      <div class="chart-label">
+        ${escapeHtml(item.name)}
+      </div>
+      <div class="chart-track">
+        <div class="chart-bar"
+          style="width:${item.count / maxCount * 100}%">
+        </div>
+      </div>
+      <div class="chart-count">${item.count}件</div>
+    </div>
+  `).join("");
+
+  const reportWindow = window.open(
+    "",
+    "_blank",
+    "width=1000,height=850"
+  );
+
+  if (!reportWindow) {
+    showToast("ポップアップを許可してください");
+    return;
+  }
+
+  reportWindow.opener = null;
+
+  const createdAt = formatDate(new Date());
+
+  reportWindow.document.write(`
+    <!DOCTYPE html>
+    <html lang="ja">
+    <head>
+      <meta charset="UTF-8">
+      <title>海岸清掃活動報告書</title>
+      <style>
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          margin: 0;
+          padding: 24px;
+          background: #edf1f5;
+          color: #263238;
+          font-family: "Meiryo", sans-serif;
+          font-size: 13px;
+          line-height: 1.7;
+        }
+
+        .report {
+          max-width: 850px;
+          margin: 0 auto;
+          padding: 32px;
+          background: white;
+          box-shadow: 0 2px 12px #0002;
+        }
+
+        h1 {
+          text-align: center;
+          font-size: 26px;
+          margin: 0;
+        }
+
+        .organization {
+          text-align: center;
+          color: #555;
+          margin-bottom: 24px;
+        }
+
+        h2 {
+          font-size: 17px;
+          border-left: 5px solid #28768a;
+          padding-left: 10px;
+          margin-top: 28px;
+        }
+
+        .metadata {
+          padding: 12px;
+          background: #f5f7fa;
+        }
+
+        .stats {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 12px;
+        }
+
+        .stat {
+          border: 1px solid #ccd5dc;
+          padding: 14px;
+          text-align: center;
+          break-inside: avoid;
+        }
+
+        .stat strong {
+          display: block;
+          font-size: 27px;
+          color: #28768a;
+        }
+
+        table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 12px 0;
+        }
+
+        th, td {
+          border: 1px solid #ccd5dc;
+          padding: 8px 12px;
+          text-align: left;
+          overflow-wrap: anywhere;
+        }
+
+        th {
+          background: #e7eef3;
+        }
+
+        tr {
+          break-inside: avoid;
+        }
+
+        .chart-row {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          margin: 10px 0;
+          break-inside: avoid;
+        }
+
+        .chart-label {
+          width: 140px;
+          overflow-wrap: anywhere;
+        }
+
+        .chart-track {
+          flex: 1;
+          background: #edf1f5;
+          height: 18px;
+        }
+
+        .chart-bar {
+          height: 18px;
+          background: #28768a;
+        }
+
+        .chart-count {
+          width: 65px;
+          text-align: right;
+        }
+
+        .notes {
+          min-height: 120px;
+          border: 1px solid #ccd5dc;
+          padding: 12px;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .notes:empty::before {
+          content: "活動内容・特記事項を入力してください";
+          color: #888;
+        }
+
+        .footnote {
+          font-size: 11px;
+          color: #666;
+        }
+
+        .toolbar {
+          max-width: 850px;
+          margin: 0 auto 16px;
+          display: flex;
+          justify-content: flex-end;
+          gap: 10px;
+        }
+
+        button {
+          padding: 10px 20px;
+          border: 0;
+          border-radius: 5px;
+          background: #28768a;
+          color: white;
+          cursor: pointer;
+        }
+
+        @page {
+          size: A4 portrait;
+          margin: 15mm;
+        }
+
+        @media print {
+          body {
+            padding: 0;
+            background: white;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
+          }
+
+          .report {
+            max-width: none;
+            padding: 0;
+            box-shadow: none;
+          }
+
+          .toolbar {
+            display: none;
+          }
+
+          h2 {
+            break-after: avoid;
+          }
+
+          thead {
+            display: table-header-group;
+          }
+
+          .notes:empty::before {
+            content: none;
+          }
+        }
+      </style>
+    </head>
+
+    <body>
+      <div class="toolbar">
+        <button id="print-report">
+          印刷・PDF保存
+        </button>
+        <button id="close-report">
+          閉じる
+        </button>
+      </div>
+
+      <main class="report">
+        <h1>海岸清掃活動報告書</h1>
+
+        <div class="organization">
+          公益財団法人 かながわ海岸美化財団
+        </div>
+
+        <div class="metadata">
+          対象期間：${escapeHtml(period)}<br>
+          回収状況：${escapeHtml(statusText)}<br>
+          危険物条件：${escapeHtml(dangerText)}<br>
+          作成日時：${escapeHtml(createdAt)}
+        </div>
+
+        <h2>1. 投稿・回収状況</h2>
+
+        <div class="stats">
+          <div class="stat">
+            総投稿件数
+            <strong>${stats.total}件</strong>
+          </div>
+
+          <div class="stat">
+            回収済み件数
+            <strong>${stats.collected}件</strong>
+          </div>
+
+          <div class="stat">
+            未回収件数
+            <strong>${stats.uncollected}件</strong>
+          </div>
+
+          <div class="stat">
+            対象投稿の回収率
+            <strong>${rate}</strong>
+          </div>
+        </div>
+
+        <h2>2. 危険物の対応状況</h2>
+
+        ${createReportTable(
+          ["項目", "件数"],
+          [
+            ["危険物の疑いがある投稿", stats.dangerTotal],
+            ["回収済み", stats.dangerCollected],
+            ["未回収", stats.dangerUncollected]
+          ]
+        )}
+
+        <h2>3. ごみの種類別投稿件数</h2>
+
+        ${typeChart || "<p>該当データなし</p>"}
+
+        ${createReportTable(
+          ["ごみの種類", "投稿件数"],
+          stats.types.map(item => [
+            item.name,
+            item.count
+          ])
+        )}
+
+        <h2>4. 日別投稿・回収状況</h2>
+
+        ${createReportTable(
+          ["投稿日", "投稿件数", "回収済み", "未回収"],
+          stats.daily.map(item => [
+            item.date,
+            item.total,
+            item.collected,
+            item.uncollected
+          ])
+        )}
+
+        <h2>5. 回収担当者別集計</h2>
+
+        ${createReportTable(
+          ["担当者", "回収済み件数"],
+          stats.collectors.map(item => [
+            item.name,
+            item.count
+          ])
+        )}
+
+        <h2>6. 活動概要・特記事項</h2>
+
+        <p>
+          対象投稿は${stats.total}件で、
+          そのうち${stats.collected}件が回収済み、
+          ${stats.uncollected}件が未回収です。
+          対象投稿の回収率は${rate}です。
+        </p>
+
+        <div class="notes"
+          contenteditable="true"
+          role="textbox"
+          aria-label="活動概要・特記事項">
+        </div>
+
+        <p class="footnote">
+          ※集計期間は日本時間の投稿日を基準としています。<br>
+          ※回収状況は報告書作成時点の状態です。<br>
+          ※回収率は指定条件に一致する投稿を対象としています。<br>
+          ※複数種類を含む投稿は種類ごとに計上しています。<br>
+          ※投稿件数は実際のごみの個数・重量とは異なります。<br>
+          ※AIによる危険物判定は参考情報です。
+        </p>
+      </main>
+    </body>
+    </html>
+  `);
+
+  reportWindow.document.close();
+
+  reportWindow.document
+    .getElementById("print-report")
+    .addEventListener("click", () => {
+      reportWindow.print();
+    });
+
+  reportWindow.document
+    .getElementById("close-report")
+    .addEventListener("click", () => {
+      reportWindow.close();
+    });
+}
+
+$("#create-report-btn").addEventListener(
+  "click",
+  openActivityReport
+);
+
+function escapeReportCsvCell(value) {
+  let text = String(value ?? "");
+
+  if (
+    typeof value !== "number" &&
+    (/^[\s\uFEFF]*[=+\-@＝＋－＠]/u.test(text) ||
+     /^[\t\r\n]/.test(text))
+  ) {
+    text = "'" + text;
+  }
+
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+// CSVファイルの保存
+function downloadReportCsv(header, rows, filename) {
   const csv = [header, ...rows]
-    .map(row =>
-      row.map(v =>
-        `"${String(v).replaceAll('"', '""')}"`
-      ).join(",")
-    )
+    .map(row => row.map(escapeReportCsvCell).join(","))
     .join("\r\n");
 
   const blob = new Blob(
@@ -1567,12 +2216,82 @@ $("#export-btn").addEventListener("click", () => {
   const a = document.createElement("a");
 
   a.href = url;
-  a.download = "kaigan_reports.csv";
+  a.download = filename;
+
+  document.body.appendChild(a);
   a.click();
+  a.remove();
 
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-  showToast("投稿一覧のCSVを書き出しました");
+// CSV出力
+$("#export-btn").addEventListener("click", () => {
+  const selectedReports = getExportReports();
+
+  if (selectedReports === null) {
+    showToast("期間の指定を確認してください");
+    return;
+  }
+
+  if (selectedReports.length === 0) {
+    showToast("出力対象の投稿がありません");
+    return;
+  }
+
+  const header = [
+    "投稿ID",
+    "投稿日時",
+    "場所",
+    "緯度",
+    "経度",
+    "ごみ情報",
+    "危険物の疑い",
+    "コメント",
+    "優先度",
+    "回収状況",
+    "回収者",
+    "回収日時"
+  ];
+
+  const rows = selectedReports.map(r => [
+    r.dbPostId,
+    r.date,
+    r.place,
+    r.latitude ?? "",
+    r.longitude ?? "",
+    r.type,
+    r.danger ? "あり" : "記録なし",
+    r.comment,
+    r.priority,
+    r.status,
+    r.collectorName || "",
+    r.collectedAt || ""
+  ]);
+
+  const conditions = getExportConditions();
+
+  const start = conditions.start || "all";
+  const end = conditions.end || "all";
+
+  downloadReportCsv(
+    header,
+    rows,
+    `kaigan_reports_${start}_${end}.csv`
+  );
+
+  showToast(`${rows.length}件のCSVを書き出しました`);
+});
+
+// 条件変更時に件数を更新
+[
+  "export-start-date",
+  "export-end-date",
+  "export-status",
+  "export-danger"
+].forEach(id => {
+  document.getElementById(id)
+    .addEventListener("change", updateExportSummary);
 });
 
 // 初期化
@@ -1592,14 +2311,23 @@ loadRealReports();
 
 // Data Connectから実際の投稿を取得
 async function loadRealReports(showMessage = true) {
+  const loadVersion = ++reportLoadVersion;
+  reportDataState = "loading";
+  updateExportSummary();
   console.log("[Data Connect] 投稿取得を開始");
 
   try {
     const result = await listGarbagePosts(dataConnect);
-    const posts = result.data?.garbagePosts ?? [];
+    if (loadVersion !== reportLoadVersion) return;
+
+    const posts = result.data?.garbagePosts;
+
+    if (!Array.isArray(posts)) {
+      throw new Error("Invalid report data");
+    }
 
     console.log("[Data Connect] 取得件数:", posts.length);
-    console.log("[Data Connect] 取得データ:", posts);
+    // 投稿内容や画像データのログ出力は行わない
 
     reports.splice(
       0,
@@ -1647,6 +2375,8 @@ async function loadRealReports(showMessage = true) {
       })
     );
 
+    reportDataState = "ready";
+
     refresh();
     renderAdminPostMap();
 
@@ -1655,6 +2385,11 @@ async function loadRealReports(showMessage = true) {
     }
 
   } catch (error) {
+    if (loadVersion !== reportLoadVersion) return;
+
+    reportDataState = "error";
+    updateExportSummary();
+
     console.error("[Data Connect] 投稿取得エラー:", error);
 
     if (showMessage) {
@@ -1662,4 +2397,3 @@ async function loadRealReports(showMessage = true) {
     }
   }
 }
-
