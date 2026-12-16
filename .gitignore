@@ -67,3 +67,12 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Local environment variables
+.env.local
+.env.*.local
+
+# Temporary build directories
+dist-ai/
+dist-release/
+dist-live-backup/

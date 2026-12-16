@@ -1,5 +1,6 @@
 
-import { auth, dataConnect } from "./firebase.js";
+import { auth, dataConnect, functions } from "./firebase.js";
+import { httpsCallable } from "firebase/functions";
 
 import {
   onAuthStateChanged,
@@ -1060,6 +1061,60 @@ function formatDate(value) {
 }
 
 // 投稿詳細
+async function loadAIResultImage(postId) {
+  const status = $("#ai-image-status");
+  const image = $("#ai-result-image");
+
+  if (!status || !image) return;
+
+  try {
+    const getGarbageImage = httpsCallable(
+      functions,
+      "getGarbageImage"
+    );
+
+    const response = await getGarbageImage({
+      postId: String(postId).replace(/-/g, ""),
+      imageType: "result"
+    });
+
+    console.log("AI判定画像の取得結果:", {
+      fields: Object.keys(response.data || {})
+    });
+
+    if (!status.isConnected || !image.isConnected) return;
+
+    const imageUrl = response.data?.imageUrl;
+
+    if (!imageUrl) {
+      status.textContent = "AI判定画像がありません";
+      return;
+    }
+
+    image.onload = () => {
+      image.style.display = "block";
+      status.textContent = "AI判定結果";
+    };
+
+    image.onerror = () => {
+      image.style.display = "none";
+      status.textContent = "AI判定画像を表示できませんでした";
+    };
+
+    image.src = imageUrl;
+
+  } catch (error) {
+    console.error("AI判定画像取得エラー:", error);
+
+    if (status.isConnected) {
+      status.textContent =
+        error.code === "functions/not-found"
+          ? "AI判定画像が保存されていません"
+          : "AI判定画像を取得できませんでした";
+    }
+  }
+}
+
 function openDetail(id) {
   const r = reports.find(x => x.id === Number(id));
   if (!r) return;
@@ -1104,6 +1159,23 @@ function openDetail(id) {
       </div>`
   }
 </div>
+        ${r.dbPostId ? `
+      <div class="ai-result-section"
+           style="margin:16px 0; padding:12px; border:1px solid #ddd; border-radius:8px;">
+
+        <h3>AI判定結果画像</h3>
+
+        <p id="ai-image-status">
+          AI判定画像を読み込んでいます...
+        </p>
+
+        <img
+          id="ai-result-image"
+          alt="AIによるごみの検出結果"
+          style="display:none; width:100%; max-width:480px; border-radius:8px;"
+        >
+      </div>
+    ` : ""}
     <dl class="detail-fields">
       <dt>投稿日時</dt>
       <dd>${escapeHtml(r.date)}</dd>
@@ -1135,6 +1207,10 @@ function openDetail(id) {
   `;
 
   $("#detail-dialog").showModal();
+
+  if (r.dbPostId) {
+    loadAIResultImage(r.dbPostId);
+  }
 }
 
 function navigate(view) {

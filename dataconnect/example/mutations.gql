@@ -204,3 +204,37 @@ mutation MarkGarbagePostCollectedByUser(
     }
   )
 }
+# ゴミ置き場の登録
+mutation CreateGarbagePlace(
+  $photoUrl: String!
+  $latitude: Float!
+  $longitude: Float!
+  $placeName: String!
+  $designatedLatitude: Float!
+  $designatedLongitude: Float!
+  $note: String
+) @auth(level: USER) @transaction {
+  currentUser: query
+    @check(
+      expr: "response.currentUser.users.size() > 0"
+      message: "ログインユーザーのDB登録情報が見つかりません"
+    )
+    @redact {
+    users(where: {firebaseUid: {eq_expr: "auth.uid"}}) {
+      userId
+    }
+  }
+
+  garbagePlace_insert(data: {
+    placerId_expr: "response.currentUser.users[0].userId"
+    collectionStatus: "未回収"
+    placeAt_expr: "request.time"
+    photoUrl: $photoUrl
+    latitude: $latitude
+    longitude: $longitude
+    placeName: $placeName
+    designatedLatitude: $designatedLatitude
+    designatedLongitude: $designatedLongitude
+    note: $note
+  })
+}

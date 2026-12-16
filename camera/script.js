@@ -1,4 +1,9 @@
-
+import { getFunctions, httpsCallable } from "firebase/functions";
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  getToken
+} from "firebase/app-check";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import {
   getAuth,
@@ -32,8 +37,42 @@ const app = getApps().length
   ? getApp()
   : initializeApp(firebaseConfig);
 
+// ローカル環境でのApp Check認証
+if (
+  import.meta.env.DEV &&
+  location.hostname === "localhost" &&
+  import.meta.env.VITE_APPCHECK_DEBUG_TOKEN
+) {
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN =
+    import.meta.env.VITE_APPCHECK_DEBUG_TOKEN;
+}
+
+// App Checkの初期化
+const appCheck = initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider(
+    "6LcNNDAuAAAAAEy2OnTs21CAOY2cAm9hqGUhufen"
+  ),
+  isTokenAutoRefreshEnabled: true
+});
+
+// App Check認証の確認
+getToken(appCheck)
+  .then(() => console.log("App Check認証成功"))
+  .catch(error => console.error("App Check認証エラー:", error));
+
+// Data ConnectとFirebase認証
 const dataConnect = getDataConnect(app, connectorConfig);
 const auth = getAuth(app);
+
+// Firebase Functionsへの接続
+const functions = getFunctions(app, "asia-northeast1");
+
+// AI画像認識関数
+const detectGarbage = httpsCallable(
+  functions,
+  "detectGarbage",
+  { timeout: 180000 }
+);
 
 
 // ======================================
@@ -372,6 +411,7 @@ async function sendPhoto() {
     }
 
     const selectedSize = sizeInput.value;
+    const photoUrl = compressedDataUrl;
 
     // DBユーザーIDを取得
     const userId = await initializeUser();
@@ -388,7 +428,7 @@ async function sendPhoto() {
       dataConnect,
       {
         userId: userId,
-        photoUrl: compressedDataUrl,
+        photoUrl: photoUrl,
         latitude: coords.latitude,
         longitude: coords.longitude,
         garbageSize: selectedSize
@@ -403,8 +443,40 @@ async function sendPhoto() {
       throw new Error("投稿IDを取得できませんでした。");
     }
 
+    // ======================================
+    // AI画像認識
+    // ======================================
+
     status.textContent =
-      "投稿を保存できました。投稿ID：" + postId;
+      "写真を保存しました。AIで画像を判定しています…";
+
+    try {
+      const aiResponse = await detectGarbage({
+        postId: String(postId).replace(/-/g, ""),
+        photoUrl: photoUrl
+      });
+
+      const aiResult = aiResponse.data;
+
+      console.log("AI判定結果:", {
+        postId,
+        labels: aiResult.labels
+      });
+
+      status.textContent =
+        "投稿とAI判定が完了しました。投稿ID：" + postId;
+
+    } catch (aiError) {
+
+    console.error("AI判定エラー:", aiError);
+    console.error("エラーコード:", aiError.code);
+    console.error("エラーメッセージ:", aiError.message);
+
+    status.textContent =
+      "写真の保存は完了しましたが、AI判定に失敗しました。" +
+      " エラーコード：" + (aiError.code || "不明") +
+      " 投稿ID：" + postId;
+  }
 
     // ======================================
     // 入力内容をリセット

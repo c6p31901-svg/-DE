@@ -338,3 +338,13 @@ exports.lineLogin = onRequest(
   },
   app
 );
+
+
+// ======================================
+// AI画像認識・判定結果管理
+// ======================================
+
+const garbageAI = require("./garbage-ai");
+
+exports.detectGarbage = garbageAI.detectGarbage;
+exports.getGarbageImage = garbageAI.getGarbageImage;

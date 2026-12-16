@@ -17,6 +17,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*ListNotifications*](#listnotifications)
   - [*ListVolunteerRequests*](#listvolunteerrequests)
   - [*GetUserByFirebaseUid*](#getuserbyfirebaseuid)
+  - [*ListGarbagePostsForAdmin*](#listgarbagepostsforadmin)
 - [**Mutations**](#mutations)
   - [*CreateUser*](#createuser)
   - [*CreateGarbageCategory*](#creategarbagecategory)
@@ -25,6 +26,7 @@ This README will guide you through the process of using the generated JavaScript
   - [*MarkGarbagePostCollected*](#markgarbagepostcollected)
   - [*MarkGarbagePostUncollected*](#markgarbagepostuncollected)
   - [*MarkGarbagePostCollectedByUser*](#markgarbagepostcollectedbyuser)
+  - [*CreateGarbagePlace*](#creategarbageplace)
 
 # Accessing the connector
 A connector is a collection of Queries and Mutations. One SDK is generated for each connector - this SDK is generated for the connector `example`. You can find more information about connectors in the [Data Connect documentation](https://firebase.google.com/docs/data-connect#how-does).
@@ -425,10 +427,13 @@ export interface ListGarbagePlacesData {
     } & User_Key;
     collectionStatus: string;
     placeAt: TimestampString;
+    photoUrl: string;
     note?: string | null;
     placeName?: string | null;
     latitude?: number | null;
     longitude?: number | null;
+    designatedLatitude: number;
+    designatedLongitude: number;
     address?: string | null;
   } & GarbagePlace_Key)[];
 }
@@ -952,7 +957,7 @@ import { connectorConfig, getUserByFirebaseUid, GetUserByFirebaseUidVariables } 
 
 // The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
 const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
-  firebaseUid: ..., 
+  firebaseUid: ...,
 };
 
 // Call the `getUserByFirebaseUid()` function to execute the query.
@@ -982,7 +987,7 @@ import { connectorConfig, getUserByFirebaseUidRef, GetUserByFirebaseUidVariables
 
 // The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
 const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
-  firebaseUid: ..., 
+  firebaseUid: ...,
 };
 
 // Call the `getUserByFirebaseUidRef()` function to get a reference to the query.
@@ -1004,6 +1009,129 @@ console.log(data.users);
 executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.users);
+});
+```
+
+## ListGarbagePostsForAdmin
+You can execute the `ListGarbagePostsForAdmin` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+listGarbagePostsForAdmin(options?: ExecuteQueryOptions): QueryPromise<ListGarbagePostsForAdminData, undefined>;
+
+interface ListGarbagePostsForAdminRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<ListGarbagePostsForAdminData, undefined>;
+}
+export const listGarbagePostsForAdminRef: ListGarbagePostsForAdminRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+listGarbagePostsForAdmin(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListGarbagePostsForAdminData, undefined>;
+
+interface ListGarbagePostsForAdminRef {
+  ...
+  (dc: DataConnect): QueryRef<ListGarbagePostsForAdminData, undefined>;
+}
+export const listGarbagePostsForAdminRef: ListGarbagePostsForAdminRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the listGarbagePostsForAdminRef:
+```typescript
+const name = listGarbagePostsForAdminRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `ListGarbagePostsForAdmin` query has no variables.
+### Return Type
+Recall that executing the `ListGarbagePostsForAdmin` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `ListGarbagePostsForAdminData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface ListGarbagePostsForAdminData {
+  garbagePosts: ({
+    postId: UUIDString;
+    user: {
+      userId: UUIDString;
+      displayName?: string | null;
+    } & User_Key;
+    category?: {
+      categoryId: UUIDString;
+      categoryName: string;
+    } & GarbageCategory_Key;
+    photoUrl?: string | null;
+    latitude: number;
+    longitude: number;
+    comment?: string | null;
+    postedAt: TimestampString;
+    garbageSize?: string | null;
+    hazardous?: boolean | null;
+    aiResult?: string | null;
+    aiDetails?: string | null;
+    aiDetectedCount?: number | null;
+    aiHazardousCount?: number | null;
+    aiStatus?: string | null;
+    aiAnalyzedAt?: TimestampString | null;
+    aiImagePath?: string | null;
+    aiModelVersion?: string | null;
+    collector?: {
+      userId: UUIDString;
+      displayName?: string | null;
+    } & User_Key;
+    collectedAt?: TimestampString | null;
+    collectionStatus: string;
+    note?: string | null;
+  } & GarbagePost_Key)[];
+}
+```
+### Using `ListGarbagePostsForAdmin`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, listGarbagePostsForAdmin } from '@dataconnect/generated';
+
+
+// Call the `listGarbagePostsForAdmin()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await listGarbagePostsForAdmin();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await listGarbagePostsForAdmin(dataConnect);
+
+console.log(data.garbagePosts);
+
+// Or, you can use the `Promise` API.
+listGarbagePostsForAdmin().then((response) => {
+  const data = response.data;
+  console.log(data.garbagePosts);
+});
+```
+
+### Using `ListGarbagePostsForAdmin`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, listGarbagePostsForAdminRef } from '@dataconnect/generated';
+
+
+// Call the `listGarbagePostsForAdminRef()` function to get a reference to the query.
+const ref = listGarbagePostsForAdminRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = listGarbagePostsForAdminRef(dataConnect);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.garbagePosts);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePosts);
 });
 ```
 
@@ -1078,9 +1206,9 @@ import { connectorConfig, createUser, CreateUserVariables } from '@dataconnect/g
 
 // The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ..., 
+  lineUserId: ...,
   displayName: ..., // optional
-  firebaseUid: ..., 
+  firebaseUid: ...,
 };
 
 // Call the `createUser()` function to execute the mutation.
@@ -1110,9 +1238,9 @@ import { connectorConfig, createUserRef, CreateUserVariables } from '@dataconnec
 
 // The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ..., 
+  lineUserId: ...,
   displayName: ..., // optional
-  firebaseUid: ..., 
+  firebaseUid: ...,
 };
 
 // Call the `createUserRef()` function to get a reference to the mutation.
@@ -1192,7 +1320,7 @@ import { connectorConfig, createGarbageCategory, CreateGarbageCategoryVariables 
 
 // The `CreateGarbageCategory` mutation requires an argument of type `CreateGarbageCategoryVariables`:
 const createGarbageCategoryVars: CreateGarbageCategoryVariables = {
-  categoryName: ..., 
+  categoryName: ...,
   description: ..., // optional
 };
 
@@ -1223,7 +1351,7 @@ import { connectorConfig, createGarbageCategoryRef, CreateGarbageCategoryVariabl
 
 // The `CreateGarbageCategory` mutation requires an argument of type `CreateGarbageCategoryVariables`:
 const createGarbageCategoryVars: CreateGarbageCategoryVariables = {
-  categoryName: ..., 
+  categoryName: ...,
   description: ..., // optional
 };
 
@@ -1310,10 +1438,10 @@ import { connectorConfig, createGarbagePost, CreateGarbagePostVariables } from '
 
 // The `CreateGarbagePost` mutation requires an argument of type `CreateGarbagePostVariables`:
 const createGarbagePostVars: CreateGarbagePostVariables = {
-  userId: ..., 
+  userId: ...,
   photoUrl: ..., // optional
-  latitude: ..., 
-  longitude: ..., 
+  latitude: ...,
+  longitude: ...,
   comment: ..., // optional
   garbageSize: ..., // optional
   hazardous: ..., // optional
@@ -1347,10 +1475,10 @@ import { connectorConfig, createGarbagePostRef, CreateGarbagePostVariables } fro
 
 // The `CreateGarbagePost` mutation requires an argument of type `CreateGarbagePostVariables`:
 const createGarbagePostVars: CreateGarbagePostVariables = {
-  userId: ..., 
+  userId: ...,
   photoUrl: ..., // optional
-  latitude: ..., 
-  longitude: ..., 
+  latitude: ...,
+  longitude: ...,
   comment: ..., // optional
   garbageSize: ..., // optional
   hazardous: ..., // optional
@@ -1434,7 +1562,7 @@ import { connectorConfig, deleteGarbagePost, DeleteGarbagePostVariables } from '
 
 // The `DeleteGarbagePost` mutation requires an argument of type `DeleteGarbagePostVariables`:
 const deleteGarbagePostVars: DeleteGarbagePostVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `deleteGarbagePost()` function to execute the mutation.
@@ -1466,7 +1594,7 @@ import { connectorConfig, deleteGarbagePostRef, DeleteGarbagePostVariables } fro
 
 // The `DeleteGarbagePost` mutation requires an argument of type `DeleteGarbagePostVariables`:
 const deleteGarbagePostVars: DeleteGarbagePostVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `deleteGarbagePostRef()` function to get a reference to the mutation.
@@ -1548,8 +1676,8 @@ import { connectorConfig, markGarbagePostCollected, MarkGarbagePostCollectedVari
 
 // The `MarkGarbagePostCollected` mutation requires an argument of type `MarkGarbagePostCollectedVariables`:
 const markGarbagePostCollectedVars: MarkGarbagePostCollectedVariables = {
-  postId: ..., 
-  collectorId: ..., 
+  postId: ...,
+  collectorId: ...,
 };
 
 // Call the `markGarbagePostCollected()` function to execute the mutation.
@@ -1579,8 +1707,8 @@ import { connectorConfig, markGarbagePostCollectedRef, MarkGarbagePostCollectedV
 
 // The `MarkGarbagePostCollected` mutation requires an argument of type `MarkGarbagePostCollectedVariables`:
 const markGarbagePostCollectedVars: MarkGarbagePostCollectedVariables = {
-  postId: ..., 
-  collectorId: ..., 
+  postId: ...,
+  collectorId: ...,
 };
 
 // Call the `markGarbagePostCollectedRef()` function to get a reference to the mutation.
@@ -1659,7 +1787,7 @@ import { connectorConfig, markGarbagePostUncollected, MarkGarbagePostUncollected
 
 // The `MarkGarbagePostUncollected` mutation requires an argument of type `MarkGarbagePostUncollectedVariables`:
 const markGarbagePostUncollectedVars: MarkGarbagePostUncollectedVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `markGarbagePostUncollected()` function to execute the mutation.
@@ -1689,7 +1817,7 @@ import { connectorConfig, markGarbagePostUncollectedRef, MarkGarbagePostUncollec
 
 // The `MarkGarbagePostUncollected` mutation requires an argument of type `MarkGarbagePostUncollectedVariables`:
 const markGarbagePostUncollectedVars: MarkGarbagePostUncollectedVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `markGarbagePostUncollectedRef()` function to get a reference to the mutation.
@@ -1768,7 +1896,7 @@ import { connectorConfig, markGarbagePostCollectedByUser, MarkGarbagePostCollect
 
 // The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
 const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `markGarbagePostCollectedByUser()` function to execute the mutation.
@@ -1798,7 +1926,7 @@ import { connectorConfig, markGarbagePostCollectedByUserRef, MarkGarbagePostColl
 
 // The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
 const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
-  postId: ..., 
+  postId: ...,
 };
 
 // Call the `markGarbagePostCollectedByUserRef()` function to get a reference to the mutation.
@@ -1823,3 +1951,129 @@ executeMutation(ref).then((response) => {
 });
 ```
 
+## CreateGarbagePlace
+You can execute the `CreateGarbagePlace` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+createGarbagePlace(vars: CreateGarbagePlaceVariables): MutationPromise<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
+
+interface CreateGarbagePlaceRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: CreateGarbagePlaceVariables): MutationRef<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
+}
+export const createGarbagePlaceRef: CreateGarbagePlaceRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+createGarbagePlace(dc: DataConnect, vars: CreateGarbagePlaceVariables): MutationPromise<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
+
+interface CreateGarbagePlaceRef {
+  ...
+  (dc: DataConnect, vars: CreateGarbagePlaceVariables): MutationRef<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
+}
+export const createGarbagePlaceRef: CreateGarbagePlaceRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the createGarbagePlaceRef:
+```typescript
+const name = createGarbagePlaceRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `CreateGarbagePlace` mutation requires an argument of type `CreateGarbagePlaceVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface CreateGarbagePlaceVariables {
+  photoUrl: string;
+  latitude: number;
+  longitude: number;
+  placeName: string;
+  designatedLatitude: number;
+  designatedLongitude: number;
+  note?: string | null;
+}
+```
+### Return Type
+Recall that executing the `CreateGarbagePlace` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `CreateGarbagePlaceData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface CreateGarbagePlaceData {
+  garbagePlace_insert: GarbagePlace_Key;
+}
+```
+### Using `CreateGarbagePlace`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, createGarbagePlace, CreateGarbagePlaceVariables } from '@dataconnect/generated';
+
+// The `CreateGarbagePlace` mutation requires an argument of type `CreateGarbagePlaceVariables`:
+const createGarbagePlaceVars: CreateGarbagePlaceVariables = {
+  photoUrl: ...,
+  latitude: ...,
+  longitude: ...,
+  placeName: ...,
+  designatedLatitude: ...,
+  designatedLongitude: ...,
+  note: ..., // optional
+};
+
+// Call the `createGarbagePlace()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await createGarbagePlace(createGarbagePlaceVars);
+// Variables can be defined inline as well.
+const { data } = await createGarbagePlace({ photoUrl: ..., latitude: ..., longitude: ..., placeName: ..., designatedLatitude: ..., designatedLongitude: ..., note: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await createGarbagePlace(dataConnect, createGarbagePlaceVars);
+
+console.log(data.garbagePlace_insert);
+
+// Or, you can use the `Promise` API.
+createGarbagePlace(createGarbagePlaceVars).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePlace_insert);
+});
+```
+
+### Using `CreateGarbagePlace`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, createGarbagePlaceRef, CreateGarbagePlaceVariables } from '@dataconnect/generated';
+
+// The `CreateGarbagePlace` mutation requires an argument of type `CreateGarbagePlaceVariables`:
+const createGarbagePlaceVars: CreateGarbagePlaceVariables = {
+  photoUrl: ...,
+  latitude: ...,
+  longitude: ...,
+  placeName: ...,
+  designatedLatitude: ...,
+  designatedLongitude: ...,
+  note: ..., // optional
+};
+
+// Call the `createGarbagePlaceRef()` function to get a reference to the mutation.
+const ref = createGarbagePlaceRef(createGarbagePlaceVars);
+// Variables can be defined inline as well.
+const ref = createGarbagePlaceRef({ photoUrl: ..., latitude: ..., longitude: ..., placeName: ..., designatedLatitude: ..., designatedLongitude: ..., note: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = createGarbagePlaceRef(dataConnect, createGarbagePlaceVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.garbagePlace_insert);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePlace_insert);
+});
+```
