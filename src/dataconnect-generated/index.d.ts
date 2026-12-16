@@ -235,11 +235,16 @@ export interface ListNotificationsData {
       userId: UUIDString;
       displayName?: string | null;
     } & User_Key;
-    post?: {
-      postId: UUIDString;
-    } & GarbagePost_Key;
     notificationContent?: string | null;
     notifiedAt: TimestampString;
+    post?: {
+      postId: UUIDString;
+      photoUrl?: string | null;
+      collectedAt?: TimestampString | null;
+      collector?: {
+        displayName?: string | null;
+      };
+    } & GarbagePost_Key;
   } & Notification_Key)[];
 }
 
@@ -273,6 +278,7 @@ export interface ListVolunteerRequestsData {
 
 export interface MarkGarbagePostCollectedByUserData {
   garbagePost_update?: GarbagePost_Key | null;
+  notification_insert: Notification_Key;
 }
 
 export interface MarkGarbagePostCollectedByUserVariables {
@@ -281,6 +287,7 @@ export interface MarkGarbagePostCollectedByUserVariables {
 
 export interface MarkGarbagePostCollectedData {
   garbagePost_update?: GarbagePost_Key | null;
+  notification_insert: Notification_Key;
 }
 
 export interface MarkGarbagePostCollectedVariables {

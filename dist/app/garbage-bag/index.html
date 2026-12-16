@@ -1,0 +1,59 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ごみ袋設置報告</title>
+    <style>*{box-sizing:border-box}body{color:#1e293b;background:#f1f5f9;margin:0;padding:20px;font-family:sans-serif}main{background:#fff;border-radius:14px;max-width:600px;margin:0 auto;padding:22px;box-shadow:0 4px 16px #00000012}h1{margin-top:0;font-size:23px}h2{margin-bottom:8px;font-size:17px}.section{border-top:1px solid #e2e8f0;margin-top:24px;padding-top:18px}button,.file-label{cursor:pointer;text-align:center;border:0;border-radius:9px;width:100%;margin-top:10px;padding:14px;font-size:16px;display:block}button{color:#fff;background:#2563eb}button:disabled{cursor:not-allowed;background:#94a3b8}.secondary{background:#475569}.file-label{color:#1e293b;background:#e2e8f0}input[type=file]{display:none}input[type=text],textarea{border:1px solid #cbd5e1;border-radius:8px;width:100%;padding:12px;font-size:16px}textarea{resize:vertical;min-height:90px}#preview{object-fit:contain;background:#e2e8f0;border-radius:8px;width:100%;max-height:320px;margin-top:12px;display:none}#place-instructions img{max-width:100%;height:auto;margin-top:10px}.info{overflow-wrap:anywhere;background:#f1f5f9;border-radius:8px;padding:13px;line-height:1.7}.status{white-space:pre-wrap;background:#f1f5f9;border-radius:8px;margin-top:15px;padding:13px;line-height:1.6}.back{background:#475569;margin-bottom:20px}.warning{color:#b45309;font-weight:700}</style>
+  <script type="module" crossorigin src="/assets/app/garbage-bag/index-dRMeH9lr.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-DKOGHIxP.js">
+  <link rel="modulepreload" crossorigin href="/assets/database-DmIaDExZ.js">
+</head>
+<body>
+<main>
+    <button class="back" id="back-button">地図に戻る</button>
+
+    <h1>ごみ袋設置報告</h1>
+    <p>指定されたごみ袋設置場所で、設置状況を写真付きで報告します。</p>
+
+    <section class="section">
+        <h2>1. 写真を撮影</h2>
+        <label class="file-label" for="photo-input">写真を選択・撮影</label>
+        <input
+            id="photo-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+        >
+        <img id="preview" alt="撮影した写真">
+        <div id="photo-status" class="info">写真はまだ選択されていません。</div>
+    </section>
+
+    <section class="section">
+        <h2>2. 現在地を確認</h2>
+        <button id="gps-button">現在地を取得</button>
+        <div id="gps-status" class="info">位置情報はまだ取得されていません。</div>
+    </section>
+
+    <section class="section">
+        <h2>3. 最寄りの指定設置場所</h2>
+        <div id="place-status" class="info">
+            GPSを取得すると、最寄りの設置場所を表示します。
+        </div>
+        <div id="place-instructions" class="info" style="margin-top:10px; display:none;"></div>
+    </section>
+
+    <section class="section">
+        <h2>4. 補足事項（任意）</h2>
+        <textarea id="note" maxlength="500" placeholder="設置状況など"></textarea>
+    </section>
+
+    <section class="section">
+        <button id="submit-button" disabled>設置報告を送信</button>
+        <div id="result-status" class="status">写真と位置情報を取得してください。</div>
+    </section>
+</main>
+
+</body>
+</html>

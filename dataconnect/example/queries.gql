@@ -140,8 +140,16 @@ query ListAnnouncements @auth(level: PUBLIC) {
 # 通知一覧
 # ==========================================
 
-query ListNotifications @auth(level: PUBLIC) {
-  notifications {
+query ListNotifications @auth(level: USER) {
+
+  notifications(
+    where: {
+      user: {
+        firebaseUid: { eq_expr: "auth.uid" }
+      }
+    }
+    orderBy: { notifiedAt: DESC }
+  ) {
     notificationId
 
     user {
@@ -149,12 +157,17 @@ query ListNotifications @auth(level: PUBLIC) {
       displayName
     }
 
-    post {
-      postId
-    }
-
     notificationContent
     notifiedAt
+
+    post {
+      postId
+      photoUrl
+      collectedAt
+      collector {
+        displayName
+      }
+    }
   }
 }
 

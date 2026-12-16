@@ -734,11 +734,16 @@ export interface ListNotificationsData {
       userId: UUIDString;
       displayName?: string | null;
     } & User_Key;
-    post?: {
-      postId: UUIDString;
-    } & GarbagePost_Key;
     notificationContent?: string | null;
     notifiedAt: TimestampString;
+    post?: {
+      postId: UUIDString;
+      photoUrl?: string | null;
+      collectedAt?: TimestampString | null;
+      collector?: {
+        displayName?: string | null;
+      };
+    } & GarbagePost_Key;
   } & Notification_Key)[];
 }
 ```
@@ -957,7 +962,7 @@ import { connectorConfig, getUserByFirebaseUid, GetUserByFirebaseUidVariables } 
 
 // The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
 const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
-  firebaseUid: ...,
+  firebaseUid: ..., 
 };
 
 // Call the `getUserByFirebaseUid()` function to execute the query.
@@ -987,7 +992,7 @@ import { connectorConfig, getUserByFirebaseUidRef, GetUserByFirebaseUidVariables
 
 // The `GetUserByFirebaseUid` query requires an argument of type `GetUserByFirebaseUidVariables`:
 const getUserByFirebaseUidVars: GetUserByFirebaseUidVariables = {
-  firebaseUid: ...,
+  firebaseUid: ..., 
 };
 
 // Call the `getUserByFirebaseUidRef()` function to get a reference to the query.
@@ -1206,9 +1211,9 @@ import { connectorConfig, createUser, CreateUserVariables } from '@dataconnect/g
 
 // The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ...,
+  lineUserId: ..., 
   displayName: ..., // optional
-  firebaseUid: ...,
+  firebaseUid: ..., 
 };
 
 // Call the `createUser()` function to execute the mutation.
@@ -1238,9 +1243,9 @@ import { connectorConfig, createUserRef, CreateUserVariables } from '@dataconnec
 
 // The `CreateUser` mutation requires an argument of type `CreateUserVariables`:
 const createUserVars: CreateUserVariables = {
-  lineUserId: ...,
+  lineUserId: ..., 
   displayName: ..., // optional
-  firebaseUid: ...,
+  firebaseUid: ..., 
 };
 
 // Call the `createUserRef()` function to get a reference to the mutation.
@@ -1320,7 +1325,7 @@ import { connectorConfig, createGarbageCategory, CreateGarbageCategoryVariables 
 
 // The `CreateGarbageCategory` mutation requires an argument of type `CreateGarbageCategoryVariables`:
 const createGarbageCategoryVars: CreateGarbageCategoryVariables = {
-  categoryName: ...,
+  categoryName: ..., 
   description: ..., // optional
 };
 
@@ -1351,7 +1356,7 @@ import { connectorConfig, createGarbageCategoryRef, CreateGarbageCategoryVariabl
 
 // The `CreateGarbageCategory` mutation requires an argument of type `CreateGarbageCategoryVariables`:
 const createGarbageCategoryVars: CreateGarbageCategoryVariables = {
-  categoryName: ...,
+  categoryName: ..., 
   description: ..., // optional
 };
 
@@ -1438,10 +1443,10 @@ import { connectorConfig, createGarbagePost, CreateGarbagePostVariables } from '
 
 // The `CreateGarbagePost` mutation requires an argument of type `CreateGarbagePostVariables`:
 const createGarbagePostVars: CreateGarbagePostVariables = {
-  userId: ...,
+  userId: ..., 
   photoUrl: ..., // optional
-  latitude: ...,
-  longitude: ...,
+  latitude: ..., 
+  longitude: ..., 
   comment: ..., // optional
   garbageSize: ..., // optional
   hazardous: ..., // optional
@@ -1475,10 +1480,10 @@ import { connectorConfig, createGarbagePostRef, CreateGarbagePostVariables } fro
 
 // The `CreateGarbagePost` mutation requires an argument of type `CreateGarbagePostVariables`:
 const createGarbagePostVars: CreateGarbagePostVariables = {
-  userId: ...,
+  userId: ..., 
   photoUrl: ..., // optional
-  latitude: ...,
-  longitude: ...,
+  latitude: ..., 
+  longitude: ..., 
   comment: ..., // optional
   garbageSize: ..., // optional
   hazardous: ..., // optional
@@ -1562,7 +1567,7 @@ import { connectorConfig, deleteGarbagePost, DeleteGarbagePostVariables } from '
 
 // The `DeleteGarbagePost` mutation requires an argument of type `DeleteGarbagePostVariables`:
 const deleteGarbagePostVars: DeleteGarbagePostVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `deleteGarbagePost()` function to execute the mutation.
@@ -1594,7 +1599,7 @@ import { connectorConfig, deleteGarbagePostRef, DeleteGarbagePostVariables } fro
 
 // The `DeleteGarbagePost` mutation requires an argument of type `DeleteGarbagePostVariables`:
 const deleteGarbagePostVars: DeleteGarbagePostVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `deleteGarbagePostRef()` function to get a reference to the mutation.
@@ -1666,6 +1671,7 @@ The `data` property is an object of type `MarkGarbagePostCollectedData`, which i
 ```typescript
 export interface MarkGarbagePostCollectedData {
   garbagePost_update?: GarbagePost_Key | null;
+  notification_insert: Notification_Key;
 }
 ```
 ### Using `MarkGarbagePostCollected`'s action shortcut function
@@ -1676,8 +1682,8 @@ import { connectorConfig, markGarbagePostCollected, MarkGarbagePostCollectedVari
 
 // The `MarkGarbagePostCollected` mutation requires an argument of type `MarkGarbagePostCollectedVariables`:
 const markGarbagePostCollectedVars: MarkGarbagePostCollectedVariables = {
-  postId: ...,
-  collectorId: ...,
+  postId: ..., 
+  collectorId: ..., 
 };
 
 // Call the `markGarbagePostCollected()` function to execute the mutation.
@@ -1691,11 +1697,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await markGarbagePostCollected(dataConnect, markGarbagePostCollectedVars);
 
 console.log(data.garbagePost_update);
+console.log(data.notification_insert);
 
 // Or, you can use the `Promise` API.
 markGarbagePostCollected(markGarbagePostCollectedVars).then((response) => {
   const data = response.data;
   console.log(data.garbagePost_update);
+  console.log(data.notification_insert);
 });
 ```
 
@@ -1707,8 +1715,8 @@ import { connectorConfig, markGarbagePostCollectedRef, MarkGarbagePostCollectedV
 
 // The `MarkGarbagePostCollected` mutation requires an argument of type `MarkGarbagePostCollectedVariables`:
 const markGarbagePostCollectedVars: MarkGarbagePostCollectedVariables = {
-  postId: ...,
-  collectorId: ...,
+  postId: ..., 
+  collectorId: ..., 
 };
 
 // Call the `markGarbagePostCollectedRef()` function to get a reference to the mutation.
@@ -1725,11 +1733,13 @@ const ref = markGarbagePostCollectedRef(dataConnect, markGarbagePostCollectedVar
 const { data } = await executeMutation(ref);
 
 console.log(data.garbagePost_update);
+console.log(data.notification_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.garbagePost_update);
+  console.log(data.notification_insert);
 });
 ```
 
@@ -1787,7 +1797,7 @@ import { connectorConfig, markGarbagePostUncollected, MarkGarbagePostUncollected
 
 // The `MarkGarbagePostUncollected` mutation requires an argument of type `MarkGarbagePostUncollectedVariables`:
 const markGarbagePostUncollectedVars: MarkGarbagePostUncollectedVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `markGarbagePostUncollected()` function to execute the mutation.
@@ -1817,7 +1827,7 @@ import { connectorConfig, markGarbagePostUncollectedRef, MarkGarbagePostUncollec
 
 // The `MarkGarbagePostUncollected` mutation requires an argument of type `MarkGarbagePostUncollectedVariables`:
 const markGarbagePostUncollectedVars: MarkGarbagePostUncollectedVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `markGarbagePostUncollectedRef()` function to get a reference to the mutation.
@@ -1886,6 +1896,7 @@ The `data` property is an object of type `MarkGarbagePostCollectedByUserData`, w
 ```typescript
 export interface MarkGarbagePostCollectedByUserData {
   garbagePost_update?: GarbagePost_Key | null;
+  notification_insert: Notification_Key;
 }
 ```
 ### Using `MarkGarbagePostCollectedByUser`'s action shortcut function
@@ -1896,7 +1907,7 @@ import { connectorConfig, markGarbagePostCollectedByUser, MarkGarbagePostCollect
 
 // The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
 const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `markGarbagePostCollectedByUser()` function to execute the mutation.
@@ -1910,11 +1921,13 @@ const dataConnect = getDataConnect(connectorConfig);
 const { data } = await markGarbagePostCollectedByUser(dataConnect, markGarbagePostCollectedByUserVars);
 
 console.log(data.garbagePost_update);
+console.log(data.notification_insert);
 
 // Or, you can use the `Promise` API.
 markGarbagePostCollectedByUser(markGarbagePostCollectedByUserVars).then((response) => {
   const data = response.data;
   console.log(data.garbagePost_update);
+  console.log(data.notification_insert);
 });
 ```
 
@@ -1926,7 +1939,7 @@ import { connectorConfig, markGarbagePostCollectedByUserRef, MarkGarbagePostColl
 
 // The `MarkGarbagePostCollectedByUser` mutation requires an argument of type `MarkGarbagePostCollectedByUserVariables`:
 const markGarbagePostCollectedByUserVars: MarkGarbagePostCollectedByUserVariables = {
-  postId: ...,
+  postId: ..., 
 };
 
 // Call the `markGarbagePostCollectedByUserRef()` function to get a reference to the mutation.
@@ -1943,11 +1956,13 @@ const ref = markGarbagePostCollectedByUserRef(dataConnect, markGarbagePostCollec
 const { data } = await executeMutation(ref);
 
 console.log(data.garbagePost_update);
+console.log(data.notification_insert);
 
 // Or, you can use the `Promise` API.
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.garbagePost_update);
+  console.log(data.notification_insert);
 });
 ```
 
@@ -2011,12 +2026,12 @@ import { connectorConfig, createGarbagePlace, CreateGarbagePlaceVariables } from
 
 // The `CreateGarbagePlace` mutation requires an argument of type `CreateGarbagePlaceVariables`:
 const createGarbagePlaceVars: CreateGarbagePlaceVariables = {
-  photoUrl: ...,
-  latitude: ...,
-  longitude: ...,
-  placeName: ...,
-  designatedLatitude: ...,
-  designatedLongitude: ...,
+  photoUrl: ..., 
+  latitude: ..., 
+  longitude: ..., 
+  placeName: ..., 
+  designatedLatitude: ..., 
+  designatedLongitude: ..., 
   note: ..., // optional
 };
 
@@ -2047,12 +2062,12 @@ import { connectorConfig, createGarbagePlaceRef, CreateGarbagePlaceVariables } f
 
 // The `CreateGarbagePlace` mutation requires an argument of type `CreateGarbagePlaceVariables`:
 const createGarbagePlaceVars: CreateGarbagePlaceVariables = {
-  photoUrl: ...,
-  latitude: ...,
-  longitude: ...,
-  placeName: ...,
-  designatedLatitude: ...,
-  designatedLongitude: ...,
+  photoUrl: ..., 
+  latitude: ..., 
+  longitude: ..., 
+  placeName: ..., 
+  designatedLatitude: ..., 
+  designatedLongitude: ..., 
   note: ..., // optional
 };
 
@@ -2077,3 +2092,4 @@ executeMutation(ref).then((response) => {
   console.log(data.garbagePlace_insert);
 });
 ```
+
