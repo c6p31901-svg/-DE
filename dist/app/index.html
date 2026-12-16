@@ -184,7 +184,7 @@
         let map;
         let userMarker = null;
 
-        // 🟡 従来の円領域（GPS判定用に維持）
+        // 🟡 従来の円領域（GPS判定・海岸判定用に維持）
         const allowedZones = [
             { id: 'west', name: '西側エリア', center: [35.3172, 139.3875], radius: 400 },
             { id: 'east', name: '東側エリア', center: [35.3168, 139.4010], radius: 600 }
@@ -207,20 +207,49 @@
             return HAZARD_KEYWORDS.some(keyword => comment.includes(keyword));
         }
 
-       // 🧪 ローカル検証用サンプルデータ（本番サーバー上では使われず、ローカルでCORSブロックされた時だけ表示）
+        // 🧪 ローカル検証用サンプルデータ（本番サーバー上では使われず、ローカルでCORSブロックされた時だけ表示）
         const LOCAL_PREVIEW_POSTS = [
-            // 🔴 同じグリッド内に4件集中 ➔ 赤色ゾーン（ゴミ多め）になる
             { latitude: 35.31730, longitude: 139.39960, postedAt: new Date(Date.now() - 3600000).toISOString(), comment: 'ペットボトル散乱', collectionStatus: '未回収', user: { displayName: 'テスト投稿者A' } },
             { latitude: 35.31735, longitude: 139.39975, postedAt: new Date(Date.now() - 5400000).toISOString(), comment: 'プラごみ多数', collectionStatus: '未回収', user: { displayName: 'テスト投稿者B' } },
             { latitude: 35.31725, longitude: 139.39990, postedAt: new Date(Date.now() - 7200000).toISOString(), comment: 'ビニール袋', collectionStatus: '未回収', user: { displayName: 'テスト投稿者C' } },
             { latitude: 35.31740, longitude: 139.40005, postedAt: new Date(Date.now() - 9000000).toISOString(), comment: '空き缶', collectionStatus: '未回収', user: { displayName: 'テスト投稿者D' } },
-            
-            // 🔵 東側エリア（1件のみ ➔ 青色ゾーンになる）
             { latitude: 35.31680, longitude: 139.40650, postedAt: new Date(Date.now() - 1800000).toISOString(), comment: '流木とプラスチック', collectionStatus: '未回収', user: { displayName: 'テスト投稿者E' } },
-            
-            // 🟣 危険物（紫エリア＋⚠️になる）
             { latitude: 35.31650, longitude: 139.39850, postedAt: new Date(Date.now() - 1200000).toISOString(), comment: '危険物：注射器・ガラス片あり', collectionStatus: '未回収', user: { displayName: 'パトロール隊' } }
         ];
+
+        // 🌊 海岸エリア内判定（Polygon / MultiPolygon / LineString / allowedZones 対応）
+        function isPostInCoastalArea(post) {
+            const lat = Number(post.latitude);
+            const lng = Number(post.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                return false;
+            }
+
+            const pt = turf.point([lng, lat]);
+
+            // 1. 固定の許可エリア（西側・東側エリア）内かチェック
+            for (const zone of allowedZones) {
+                const zoneCenter = turf.point([zone.center[1], zone.center[0]]);
+                if (turf.distance(pt, zoneCenter, { units: 'meters' }) <= zone.radius) {
+                    return true;
+                }
+            }
+
+            // 2. coastal_zones.geojson のエリア内かチェック
+            if (loadedCoastalZones && Array.isArray(loadedCoastalZones.features)) {
+                for (const feature of loadedCoastalZones.features) {
+                    if (!feature || !feature.geometry) continue;
+                    const geomType = feature.geometry.type;
+                    if (geomType === 'Polygon' || geomType === 'MultiPolygon') {
+                        if (turf.booleanPointInPolygon(pt, feature)) return true;
+                    } else if (geomType === 'LineString' || geomType === 'MultiLineString') {
+                        if (turf.pointToLineDistance(pt, feature, { units: 'meters' }) <= 80) return true;
+                    }
+                }
+            }
+
+            return false;
+        }
 
         let latestRawPosts = [];
         let timePlayTimer = null;
@@ -304,46 +333,18 @@
         function renderDatabaseHeatmap(rawPosts) {
             latestRawPosts = Array.isArray(rawPosts) ? rawPosts : [];
             setupTimeSliderControls();
-            const posts = filterPostsByTimeSlider(latestRawPosts);
+
+            // 海岸エリア内の投稿のみを抽出して表示対象にする
+            const coastalOnlyPosts = latestRawPosts.filter(isPostInCoastalArea);
+            const posts = filterPostsByTimeSlider(coastalOnlyPosts);
             if (!map || !heatmapZoneLayerGroup) return;
 
             heatmapZoneLayerGroup.clearLayers();
             hazardLayerGroup.clearLayers();
             postMarkerLayerGroup.clearLayers();
 
-            function isPointInRing(lng, lat, ring) {
-            let inside = false;
-            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-                const xi = ring[i][0], yi = ring[i][1];
-                const xj = ring[j][0], yj = ring[j][1];
-                const intersect = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
-                if (intersect) inside = !inside;
-            }
-            return inside;
-        }
-        function isPointInPolygonCoords(lng, lat, coords) {
-            if (!coords || !coords.length || !isPointInRing(lng, lat, coords[0])) return false;
-            for (let i = 1; i < coords.length; i++) {
-                if (isPointInRing(lng, lat, coords[i])) return false;
-            }
-            return true;
-        }
-        function isPointInCoastalZones(lat, lng) {
-            if (!loadedCoastalZones || !Array.isArray(loadedCoastalZones.features)) return false;
-            for (const feature of loadedCoastalZones.features) {
-                const geom = feature && feature.geometry;
-                if (!geom) continue;
-                if (geom.type === 'Polygon' && isPointInPolygonCoords(lng, lat, geom.coordinates)) return true;
-                if (geom.type === 'MultiPolygon') {
-                    for (const poly of geom.coordinates) {
-                        if (isPointInPolygonCoords(lng, lat, poly)) return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        const activePosts = posts.filter(p => p.collectionStatus !== '回収済み' && isPointInCoastalZones(Number(p.latitude), Number(p.longitude)));
+            // 未回収かつ海岸エリア内の投稿
+            const activePosts = posts.filter(p => p.collectionStatus !== '回収済み');
 
             // 1️⃣ 投稿座標を約200m四方のエリアキーに高速グルーピング
             const clusters = new Map();
@@ -353,7 +354,6 @@
             activePosts.forEach(post => {
                 const lat = Number(post.latitude);
                 const lng = Number(post.longitude);
-                if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
 
                 const gx = Math.floor(lng / CELL_LNG);
                 const gy = Math.floor(lat / CELL_LAT);
@@ -368,7 +368,7 @@
                 c.sumLng += lng;
             });
 
-            // 2️⃣ 集計されたエリアごとに青（1〜2件）・赤（3件以上）のゾーンを描画
+            // 2️⃣ 集計されたエリアごとに黄（1〜2件）・赤（3件以上）のゾーンを描画
             let areaIdx = 1;
             clusters.forEach((cluster) => {
                 const count = cluster.posts.length;
@@ -399,7 +399,6 @@
             activePosts.filter(isHazardousPost).forEach(post => {
                 const lat = Number(post.latitude);
                 const lng = Number(post.longitude);
-                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
                 L.circle([lat, lng], {
                     radius: 85,
@@ -425,7 +424,7 @@
                 }).bindPopup(createPostPopupElement(post, true)).addTo(postMarkerLayerGroup);
             });
 
-            // 4️⃣ 通常のゴミ投稿マーカー（オレンジのごみ袋アイコン）
+            // 4️⃣ 通常のゴミ投稿マーカー（海岸エリア内・未回収のみ）
             const normalGarbageIcon = L.divIcon({
                 className: 'garbage-post-icon',
                 html: `
@@ -442,12 +441,9 @@
                 popupAnchor: [0, -17]
             });
 
-            posts.forEach(post => {
-                // 回収済み投稿は地図のマーカーにも表示しない
-                if (post.collectionStatus === '回収済み') return;
+            activePosts.forEach(post => {
                 const lat = Number(post.latitude);
                 const lng = Number(post.longitude);
-                if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
 
                 L.marker([lat, lng], { icon: normalGarbageIcon })
                     .bindPopup(createPostPopupElement(post, false))
@@ -464,7 +460,6 @@
                 return;
             }
 
-            const originalText = button.textContent;
             const previousPosts = latestRawPosts;
 
             // 画面を先に更新する（楽観的更新）
@@ -482,23 +477,14 @@
             renderTrashListPage(updatedPosts);
 
             try {
-                // データベースを更新
                 await window.markPostCollected(postId);
-
                 console.log('回収状況をDBに保存しました:', postId);
-
             } catch (error) {
                 console.error('POST_COLLECTION_ERROR:', error);
-
-                // DB更新失敗時は画面を元に戻す
                 latestRawPosts = previousPosts;
                 renderDatabaseHeatmap(previousPosts);
                 renderTrashListPage(previousPosts);
-
-                alert(
-                    error?.message ||
-                    '回収状況の更新に失敗しました。'
-                );
+                alert(error?.message || '回収状況の更新に失敗しました。');
             }
         }
 
@@ -537,7 +523,6 @@
             `;
 
             const button = container.querySelector('[data-collect-post-id]');
-
             if (button) {
                 button.addEventListener('click', () => {
                     handleCollectionButton(post.postId, button);
@@ -549,27 +534,29 @@
 
         // 🔄 本番 Firebase Data Connect (SQL Connect) から直接データを取得する
         async function fetchGarbagePostsFromDataConnect() {
-    return await window.fetchGarbagePosts();
-}
+            return await window.fetchGarbagePosts();
+        }
 
         async function syncFromDatabase() {
             const syncLabel = document.getElementById('db-sync-status');
             try {
-                const posts = await fetchGarbagePostsFromDataConnect();
+                const rawPosts = await fetchGarbagePostsFromDataConnect();
+                const coastalPosts = rawPosts.filter(isPostInCoastalArea);
                 if (syncLabel) {
-                    syncLabel.textContent = `DB連動済 (${posts.length}件)`;
+                    syncLabel.textContent = `DB連動済 (${coastalPosts.length}件)`;
                     syncLabel.className = 'text-[10px] text-emerald-400 font-normal';
                 }
-                renderDatabaseHeatmap(posts);
-                renderTrashListPage(posts);
-            } catch (err) { console.error('DB_SYNC_ERROR:', err); console.error('DB_SYNC_ERROR:', err);
-                // ローカル環境（127.0.0.1）でCORS制限がかかった場合はプレビュー用データで色分けを表示
+                renderDatabaseHeatmap(rawPosts);
+                renderTrashListPage(coastalPosts);
+            } catch (err) {
+                console.error('DB_SYNC_ERROR:', err);
+                const coastalPreview = LOCAL_PREVIEW_POSTS.filter(isPostInCoastalArea);
                 if (syncLabel) {
-                    syncLabel.textContent = `ローカル検証中 (${LOCAL_PREVIEW_POSTS.length}件)`;
+                    syncLabel.textContent = `ローカル検証中 (${coastalPreview.length}件)`;
                     syncLabel.className = 'text-[10px] text-sky-400 font-normal';
                 }
                 renderDatabaseHeatmap(LOCAL_PREVIEW_POSTS);
-                renderTrashListPage(LOCAL_PREVIEW_POSTS);
+                renderTrashListPage(coastalPreview);
             }
         }
 
@@ -577,9 +564,9 @@
             const listEl = document.getElementById('trash-list');
             if (!listEl) return;
 
-            // 回収済み投稿を除外し、未回収投稿だけを表示する
+            // 海岸エリア内 かつ 未回収投稿だけを表示する
             const uncollectedPosts = posts.filter(
-                post => post.collectionStatus !== '回収済み'
+                post => isPostInCoastalArea(post) && post.collectionStatus !== '回収済み'
             );
 
             if (uncollectedPosts.length === 0) {
@@ -636,7 +623,6 @@
                 `;
             }).join('');
 
-            // 一覧の回収ボタンにイベントを設定
             listEl.onclick = function(event) {
                 const button = event.target.closest('[data-collect-post-id]');
                 if (!button || !listEl.contains(button)) return;
@@ -686,14 +672,15 @@
             hazardLayerGroup = L.layerGroup().addTo(map);
             postMarkerLayerGroup = L.layerGroup().addTo(map);
 
-            // 🔷 coastal_zones.geojson?v=2 の読み込み
+            // 🔷 coastal_zones.geojson?v=2 の読み込み完了後にDB同期を実行
             fetch('./coastal_zones.geojson?v=2')
                 .then(response => {
                     if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
                     return response.json();
                 })
                 .then(data => {
-                    loadedCoastalZones = data; syncFromDatabase();
+                    loadedCoastalZones = data;
+                    syncFromDatabase();
                     const polygonLayer = L.geoJSON(data, {
                         style: {
                             color: '#06b6d4',
@@ -716,10 +703,11 @@
                         map.fitBounds(polygonLayer.getBounds(), { padding: [50, 50] });
                     }
                 })
-                .catch(error => console.error('海岸線 GeoJSON (coastal_zones.geojson?v=2) の読み込みに失敗しました:', error));
+                .catch(error => {
+                    console.error('海岸線 GeoJSON (coastal_zones.geojson?v=2) の読み込みに失敗しました:', error);
+                    syncFromDatabase();
+                });
 
-            // データベースと同期して色付け実行
-            syncFromDatabase();
             loadGeoJSONOnMap();
             startGeolocationWatch();
 
@@ -877,30 +865,17 @@
         });
 
         window.addEventListener('DOMContentLoaded', initMap);
+
         // ======================================
         // 地図画面のLINEログイン
         // ======================================
-
         window.addEventListener('DOMContentLoaded', async () => {
+            const loginButton = document.getElementById('map-line-login');
+            const logoutButton = document.getElementById('map-line-logout');
+            const authStatus = document.getElementById('map-auth-status');
+            const authName = document.getElementById('map-auth-name');
 
-            const loginButton =
-                document.getElementById('map-line-login');
-
-            const logoutButton =
-                document.getElementById('map-line-logout');
-
-            const authStatus =
-                document.getElementById('map-auth-status');
-
-            const authName =
-                document.getElementById('map-auth-name');
-
-            if (
-                !loginButton ||
-                !logoutButton ||
-                !authStatus ||
-                !authName
-            ) {
+            if (!loginButton || !logoutButton || !authStatus || !authName) {
                 console.error('ログインUIの要素が見つかりません。');
                 return;
             }
@@ -914,10 +889,7 @@
             logoutButton.addEventListener('click', async () => {
                 try {
                     await window.logoutMapUser();
-
-                    // ログアウト完了後、カメラ画面へ移動
                     location.replace('/camera/camera.html?returnTo=map');
-
                 } catch (error) {
                     console.error('ログアウトエラー:', error);
                     alert('ログアウトに失敗しました。');
@@ -925,71 +897,43 @@
             });
 
             try {
-
                 // Firebaseの保存済みログイン状態を確認
                 const mapUser = await window.initializeMapAuth();
 
-// 未ログインなら地図を表示せずカメラ画面へ移動
-if (!mapUser) {
-    console.log("Firebase未ログインのため、カメラ画面へ移動します。");
-    location.replace("/camera/camera.html?returnTo=map");
-    return;
-}
+                // 未ログインなら地図を表示せずカメラ画面へ移動
+                if (!mapUser) {
+                    console.log("Firebase未ログインのため、カメラ画面へ移動します。");
+                    location.replace("/camera/camera.html?returnTo=map");
+                    return;
+                }
 
-// ログイン済みの場合だけ地図画面を表示
-document.body.classList.remove("auth-checking");
-document.body.classList.add("auth-ready");
+                // ログイン済みの場合だけ地図画面を表示
+                document.body.classList.remove("auth-checking");
+                document.body.classList.add("auth-ready");
 
                 // ログイン状態を監視
-                window.subscribeMapAuth(
-                    (user, displayName, error) => {
-
-                        if (user && !error) {
-
-                            authStatus.textContent = 'ログイン中';
-
-                            authName.textContent =
-                                `${displayName || 'ユーザー'} さん`;
-
-                            loginButton.classList.add('hidden');
-                            logoutButton.classList.remove('hidden');
-
-                        } else if (user && error) {
-
-                            authStatus.textContent =
-                                'DBユーザー登録に失敗しました';
-
-                            authName.textContent =
-                                '再読み込みしてください';
-
-                            loginButton.classList.add('hidden');
-                            logoutButton.classList.remove('hidden');
-
-                        } else {
-
-                            authStatus.textContent =
-                                'ログインしていません';
-
-                            authName.textContent = '';
-
-                            loginButton.classList.remove('hidden');
-                            logoutButton.classList.add('hidden');
-                        }
+                window.subscribeMapAuth((user, displayName, error) => {
+                    if (user && !error) {
+                        authStatus.textContent = 'ログイン中';
+                        authName.textContent = `${displayName || 'ユーザー'} さん`;
+                        loginButton.classList.add('hidden');
+                        logoutButton.classList.remove('hidden');
+                    } else if (user && error) {
+                        authStatus.textContent = 'DBユーザー登録に失敗しました';
+                        authName.textContent = '再読み込みしてください';
+                        loginButton.classList.add('hidden');
+                        logoutButton.classList.remove('hidden');
+                    } else {
+                        authStatus.textContent = 'ログインしていません';
+                        authName.textContent = '';
+                        loginButton.classList.remove('hidden');
+                        logoutButton.classList.add('hidden');
                     }
-                );
-
+                });
             } catch (error) {
-
-                console.error(
-                    '地図画面ログイン初期化エラー:',
-                    error
-                );
-
-                authStatus.textContent =
-                    'ログイン状態を確認できません';
-
+                console.error('地図画面ログイン初期化エラー:', error);
+                authStatus.textContent = 'ログイン状態を確認できません';
                 authName.textContent = '';
-
                 loginButton.classList.remove('hidden');
             }
         });
