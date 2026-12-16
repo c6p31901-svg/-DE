@@ -28,11 +28,11 @@ import"../../modulepreload-polyfill-P2Xu9kJm.js";import{c as e,g as t,i as n,o a
             alt="投稿写真"
             style="display:block;max-width:210px;max-height:140px;margin-top:8px;border-radius:6px;object-fit:cover;"
           >`:``}
-  `,n}function T(){if(!p||!h||!g||!_||(h.clearLayers(),g.clearLayers(),_.clearLayers(),!m))return;let e=E.filter(e=>{let t=Number(e.latitude),n=Number(e.longitude);return Number.isFinite(t)&&Number.isFinite(n)&&t>=-90&&t<=90&&n>=-180&&n<=180}),t=e.filter(e=>(e.collectionStatus||e.status)!==`回収済み`&&x(Number(e.latitude),Number(e.longitude))),n=new Map;t.forEach(e=>{let t=Number(e.latitude),r=Number(e.longitude),i=`${Math.floor(r/.0022)}_${Math.floor(t/.0018)}`;n.has(i)||n.set(i,{count:0,sumLat:0,sumLng:0});let a=n.get(i);a.count++,a.sumLat+=t,a.sumLng+=r});let r=1;n.forEach(e=>{let t=e.count,n=e.sumLat/t,i=e.sumLng/t,a=t>=3,o=a?`#ef4444`:`#facc15`,s=a?`#dc2626`:`#eab308`,c=a?`優先清掃エリア（ごみ多め）`:`清掃推奨エリア（ごみ少なめ）`;L.circle([n,i],{radius:160,color:s,fillColor:o,fillOpacity:a?.6:.55,weight:2}).bindPopup(`
-        <strong>推奨清掃ゾーン #${r++}</strong><br>
+  `,n}function T(){if(!p||!h||!g||!_||(h.clearLayers(),g.clearLayers(),_.clearLayers(),!m))return;let e=E.filter(e=>{let t=Number(e.latitude),n=Number(e.longitude);return Number.isFinite(t)&&Number.isFinite(n)&&t>=-90&&t<=90&&n>=-180&&n<=180}).filter(e=>(e.collectionStatus||e.status)!==`回収済み`&&x(Number(e.latitude),Number(e.longitude))),t=new Map;e.forEach(e=>{let n=Number(e.latitude),r=Number(e.longitude),i=`${Math.floor(r/.0022)}_${Math.floor(n/.0018)}`;t.has(i)||t.set(i,{count:0,sumLat:0,sumLng:0});let a=t.get(i);a.count++,a.sumLat+=n,a.sumLng+=r});let n=1;t.forEach(e=>{let t=e.count,r=e.sumLat/t,i=e.sumLng/t,a=t>=3,o=a?`#ef4444`:`#facc15`,s=a?`#dc2626`:`#eab308`,c=a?`優先清掃エリア（ごみ多め）`:`清掃推奨エリア（ごみ少なめ）`;L.circle([r,i],{radius:160,color:s,fillColor:o,fillOpacity:a?.6:.55,weight:2}).bindPopup(`
+        <strong>推奨清掃ゾーン #${n++}</strong><br>
         未回収ごみ：${t}件<br>
         ${c}
-      `).addTo(h)}),t.filter(v).forEach(e=>{let t=Number(e.latitude),n=Number(e.longitude);L.circle([t,n],{radius:85,color:`#9333ea`,fillColor:`#a855f7`,fillOpacity:.65,weight:2}).bindPopup(`
+      `).addTo(h)}),e.filter(v).forEach(e=>{let t=Number(e.latitude),n=Number(e.longitude);L.circle([t,n],{radius:85,color:`#9333ea`,fillColor:`#a855f7`,fillOpacity:.65,weight:2}).bindPopup(`
           <strong style="color:#9333ea;">
             ⚠️ 危険物要注意区域
           </strong><br>
@@ -51,7 +51,7 @@ import"../../modulepreload-polyfill-P2Xu9kJm.js";import{c as e,g as t,i as n,o a
             box-shadow:0 2px 6px rgba(0,0,0,.3);
             font-size:18px;
           ">⚠️</div>
-        `,iconSize:[36,36],iconAnchor:[18,18]});L.marker([t,n],{icon:r,zIndexOffset:1e3}).bindPopup(w(e,!0)).addTo(_)});let i=L.divIcon({className:``,html:`
+        `,iconSize:[36,36],iconAnchor:[18,18]});L.marker([t,n],{icon:r,zIndexOffset:1e3}).bindPopup(w(e,!0)).addTo(_)});let r=L.divIcon({className:``,html:`
       <div style="
         width:34px;
         height:34px;
@@ -64,7 +64,7 @@ import"../../modulepreload-polyfill-P2Xu9kJm.js";import{c as e,g as t,i as n,o a
         box-shadow:0 2px 6px rgba(0,0,0,.25);
         font-size:18px;
       ">🗑️</div>
-    `,iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-17]});e.forEach(e=>{let t=e.collectionStatus||e.status;v(e)&&t!==`回収済み`||L.marker([Number(e.latitude),Number(e.longitude)],{icon:i}).bindPopup(w(e,!1)).addTo(_)});let a=document.getElementById(`post-map-status`);a&&(a.textContent=`地図表示中：海岸区域・未回収投稿 ${t.length}件・清掃推奨エリア ${n.size}か所`)}function te(){let e=document.getElementById(`post-map`),t=document.getElementById(`post-map-status`);!e||!window.L?t&&(t.textContent=`地図ライブラリを読み込めませんでした。`):p?(p.invalidateSize(),T()):(p=L.map(`post-map`,{zoomControl:!1}).setView([35.3168,139.3985],14),L.control.zoom({position:`bottomright`}).addTo(p),L.tileLayer(`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg`,{minZoom:10,maxZoom:20,maxNativeZoom:18,attribution:`地理院タイル`}).addTo(p),h=L.layerGroup().addTo(p),g=L.layerGroup().addTo(p),_=L.layerGroup().addTo(p),fetch(`./coastal_zones.geojson?v=2`).then(e=>{if(!e.ok)throw Error(`HTTP ${e.status}`);return e.json()}).then(e=>{if(e.type!==`FeatureCollection`||!Array.isArray(e.features))throw Error(`海岸区域GeoJSONの形式が不正です。`);m=e,L.geoJSON(e,{style:()=>({color:`#0891b2`,weight:1,fillColor:`#06b6d4`,fillOpacity:.25})}).addTo(p),console.log(`[管理者地図] 海岸区域読み込み完了:`,e.features.length),T()}).catch(e=>{console.error(`[管理者地図] 海岸区域GeoJSON読み込みエラー:`,e),t&&(t.textContent=`海岸区域データを読み込めませんでした。`)}),fetch(`../Untitled.geojson`).then(e=>{if(!e.ok)throw Error(`HTTP ${e.status}`);return e.json()}).then(e=>{if(!e||e.type!==`FeatureCollection`||!Array.isArray(e.features))throw Error(`ごみ置き場GeoJSONの形式が不正です。`);let t=L.divIcon({className:``,html:`
+    `,iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-17]});e.forEach(e=>{v(e)||L.marker([Number(e.latitude),Number(e.longitude)],{icon:r}).bindPopup(w(e,!1)).addTo(_)});let i=document.getElementById(`post-map-status`);i&&(i.textContent=`地図表示中：海岸区域・未回収投稿 ${e.length}件・清掃推奨エリア ${t.size}か所`)}function te(){let e=document.getElementById(`post-map`),t=document.getElementById(`post-map-status`);!e||!window.L?t&&(t.textContent=`地図ライブラリを読み込めませんでした。`):p?(p.invalidateSize(),T()):(p=L.map(`post-map`,{zoomControl:!1}).setView([35.3168,139.3985],14),L.control.zoom({position:`bottomright`}).addTo(p),L.tileLayer(`https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg`,{minZoom:10,maxZoom:20,maxNativeZoom:18,attribution:`地理院タイル`}).addTo(p),h=L.layerGroup().addTo(p),g=L.layerGroup().addTo(p),_=L.layerGroup().addTo(p),fetch(`./coastal_zones.geojson?v=2`).then(e=>{if(!e.ok)throw Error(`HTTP ${e.status}`);return e.json()}).then(e=>{if(e.type!==`FeatureCollection`||!Array.isArray(e.features))throw Error(`海岸区域GeoJSONの形式が不正です。`);m=e,L.geoJSON(e,{style:()=>({color:`#0891b2`,weight:1,fillColor:`#06b6d4`,fillOpacity:.25})}).addTo(p),console.log(`[管理者地図] 海岸区域読み込み完了:`,e.features.length),T()}).catch(e=>{console.error(`[管理者地図] 海岸区域GeoJSON読み込みエラー:`,e),t&&(t.textContent=`海岸区域データを読み込めませんでした。`)}),fetch(`../Untitled.geojson`).then(e=>{if(!e.ok)throw Error(`HTTP ${e.status}`);return e.json()}).then(e=>{if(!e||e.type!==`FeatureCollection`||!Array.isArray(e.features))throw Error(`ごみ置き場GeoJSONの形式が不正です。`);let t=L.divIcon({className:``,html:`
           <div style="
             width:32px;
             height:32px;

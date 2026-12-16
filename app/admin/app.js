@@ -496,14 +496,9 @@ function renderAdminPostMap() {
     popupAnchor: [0, -17]
   });
 
-  validPosts.forEach(post => {
-    const status = post.collectionStatus || post.status;
-
+  activePosts.forEach(post => {
     // 未回収の危険物は警告マーカーで表示済み
-    if (
-      isHazardousAdminPost(post) &&
-      status !== "回収済み"
-    ) {
+    if (isHazardousAdminPost(post)) {
       return;
     }
 
