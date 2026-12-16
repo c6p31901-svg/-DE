@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>#priority-list{display:none!important}</style>
-  <script type="module" crossorigin src="/assets/app/admin/kannri_index-CHNU9oAJ.js"></script>
+  <script type="module" crossorigin src="/assets/app/admin/kannri_index-Bd5C6O9Q.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-Drwa7HtR.js">
   <link rel="modulepreload" crossorigin href="/assets/firebase-BM0WpXDR.js">
@@ -83,7 +83,11 @@
     <section id="reports-view" class="view hidden">
       <div class="page-intro"><div><h2>ごみ投稿管理</h2><p>投稿された写真・位置・コメントを確認し、回収状況を更新します。</p></div><button class="outline" id="export-btn">CSVを書き出す</button></div>
       <div class="toolbar"><input id="report-search" type="search" placeholder="場所・ごみの種類で検索"><select id="status-filter"><option value="all">すべての状態</option><option value="未対応">未対応</option><option value="対応中">対応中</option><option value="回収済み">回収済み</option></select><select id="priority-filter"><option value="all">すべての優先度</option><option value="高">高</option><option value="中">中</option><option value="低">低</option></select></div>
-      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>投稿内容</th><th>優先度</th><th>状態</th><th>操作</th></tr></thead><tbody id="reports-table"></tbody></table></div></section>
+      <div class="toolbar" style="gap:12px; margin-bottom:12px;">
+  <span id="selected-post-count">0件選択中</span>
+  <button type="button" class="outline" id="clear-post-selection">選択解除</button>
+  <button type="button" class="outline" id="bulk-delete-posts" disabled>選択した投稿を削除</button>
+</div><section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>投稿内容</th><th>優先度</th><th>状態</th><th>操作</th></tr></thead><tbody id="reports-table"></tbody></table></div></section>
     </section>
 
     <section id="danger-view" class="view hidden">
@@ -94,7 +98,11 @@
 
     <section id="bags-view" class="view hidden">
       <div class="page-intro"><div><h2>ごみ袋回収管理</h2><p>ボランティアが集積したごみ袋と指定置き場の回収状況を管理します。</p></div></div>
-      <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>報告日時</th><th>指定置き場</th><th>袋数</th><th>報告者</th><th>状態</th><th>操作</th></tr></thead><tbody id="bags-table"></tbody></table></div></section>
+      <div class="toolbar" style="gap:12px; margin-bottom:12px;">
+  <span id="selected-bag-count">0件選択中</span>
+  <button class="outline" id="clear-bag-selection" type="button">選択解除</button>
+  <button class="outline" id="bulk-delete-bags" type="button" disabled>選択したごみ袋報告を削除</button>
+</div><section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>報告日時</th><th>指定置き場</th><th>袋数</th><th>報告者</th><th>状態</th><th>操作</th></tr></thead><tbody id="bags-table"></tbody></table></div></section>
     </section>
 
     <section id="notices-view" class="view hidden">
@@ -132,3 +140,4 @@
   <div id="toast" class="toast" role="status"></div>
 </body>
 </html>
+

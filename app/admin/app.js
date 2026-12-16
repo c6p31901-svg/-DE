@@ -104,31 +104,434 @@ document
 
 let postMap = null;
 let postMapGeoJsonLayer = null;
+let coastalZoneLayer = null;
 
-const originalMapZones = [
-  {
-    id: "west",
-    center: [35.3172, 139.3875],
-    radius: 400,
-    color: "#eab308",
-    popup: "<strong>西側エリア</strong><br>ごみ量：中"
-  },
-  {
-    id: "east",
-    center: [35.3168, 139.4010],
-    radius: 600,
-    color: "#ef4444",
-    popup: "<strong>東側エリア</strong><br>ごみ量：多（優先回収エリア）"
-  }
+let loadedCoastalZones = null;
+let heatmapZoneLayerGroup = null;
+let hazardLayerGroup = null;
+let postMarkerLayerGroup = null;
+
+const HAZARD_KEYWORDS = [
+  "危険",
+  "注射器",
+  "針",
+  "ガラス",
+  "割れ",
+  "薬品",
+  "刃物",
+  "バッテリー",
+  "医療"
 ];
 
+// 危険物投稿の判定
+function isHazardousAdminPost(post) {
+  if (post.danger === true) return true;
+
+  const text = `${post.comment || ""} ${post.type || ""}`;
+
+  return HAZARD_KEYWORDS.some(keyword => text.includes(keyword));
+}
+
+// 座標がリング内にあるか判定
+function isPointInRing(lng, lat, ring) {
+  let inside = false;
+
+  for (
+    let i = 0, j = ring.length - 1;
+    i < ring.length;
+    j = i++
+  ) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+
+    const intersect =
+      ((yi > lat) !== (yj > lat)) &&
+      (
+        lng <
+        ((xj - xi) * (lat - yi)) /
+        ((yj - yi) || 1e-12) + xi
+      );
+
+    if (intersect) inside = !inside;
+  }
+
+  return inside;
+}
+
+// Polygon内判定（穴の部分も考慮）
+function isPointInPolygonCoords(lng, lat, coords) {
+  if (
+    !coords ||
+    !coords.length ||
+    !isPointInRing(lng, lat, coords[0])
+  ) {
+    return false;
+  }
+
+  for (let i = 1; i < coords.length; i++) {
+    if (isPointInRing(lng, lat, coords[i])) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// 海岸区域内か判定
+function isPointInCoastalZones(lat, lng) {
+  if (
+    !loadedCoastalZones ||
+    !Array.isArray(loadedCoastalZones.features)
+  ) {
+    return false;
+  }
+
+  for (const feature of loadedCoastalZones.features) {
+    const geometry = feature?.geometry;
+
+    if (!geometry) continue;
+
+    if (
+      geometry.type === "Polygon" &&
+      isPointInPolygonCoords(lng, lat, geometry.coordinates)
+    ) {
+      return true;
+    }
+
+    if (geometry.type === "MultiPolygon") {
+      for (const polygon of geometry.coordinates) {
+        if (isPointInPolygonCoords(lng, lat, polygon)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+// 日時表示
+function formatAdminMapDate(value) {
+  if (!value) return "日時不明";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "日時不明";
+  }
+
+  return date.toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo"
+  });
+}
+
+// 投稿からの経過時間
+function formatAdminMapElapsed(value) {
+  if (!value) return "日時不明";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "日時不明";
+  }
+
+  const minutes = Math.floor(
+    Math.max(0, Date.now() - date.getTime()) / 60000
+  );
+
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) {
+    return `${days}日${hours % 24}時間`;
+  }
+
+  if (hours > 0) {
+    return `${hours}時間${minutes % 60}分`;
+  }
+
+  return `${minutes}分`;
+}
+
+// 投稿マーカーのポップアップ
+function createAdminPostPopup(post, isHazard) {
+  const container = document.createElement("div");
+
+  container.style.minWidth = "190px";
+  container.style.maxWidth = "250px";
+  container.style.color = "#0f172a";
+
+  const postedAt = post.postedAt || post.date;
+
+  const title = isHazard
+    ? "⚠️ 危険物投稿"
+    : "ごみ投稿";
+
+  const dateText = post.postedAt
+    ? formatAdminMapDate(post.postedAt)
+    : (post.date || "日時不明");
+
+  const elapsedText = post.postedAt
+    ? formatAdminMapElapsed(post.postedAt)
+    : "日時不明";
+
+  container.innerHTML = `
+    <strong style="color:${isHazard ? "#9333ea" : "#ea580c"};">
+      ${title}
+    </strong>
+
+    <p style="margin:5px 0;font-size:12px;">
+      投稿日時：${escapeHtml(dateText)}
+    </p>
+
+    <p style="margin:5px 0;font-size:12px;">
+      経過時間：${escapeHtml(elapsedText)}
+    </p>
+
+    <p style="margin:5px 0;font-size:12px;">
+      投稿者：${escapeHtml(post.age || "投稿者不明")}
+    </p>
+
+    <p style="margin:5px 0;font-size:12px;">
+      内容：${escapeHtml(post.comment || post.type || "詳細なし")}
+    </p>
+
+    <p style="margin:5px 0;font-size:12px;">
+      回収状況：${escapeHtml(post.collectionStatus || post.status || "未設定")}
+    </p>
+
+    ${
+      post.photoUrl
+        ? `<img
+            src="${escapeHtml(post.photoUrl)}"
+            alt="投稿写真"
+            style="display:block;max-width:210px;max-height:140px;margin-top:8px;border-radius:6px;object-fit:cover;"
+          >`
+        : ""
+    }
+  `;
+
+  return container;
+}
+
+// 投稿データから地図を描画
+function renderAdminPostMap() {
+  if (
+    !postMap ||
+    !heatmapZoneLayerGroup ||
+    !hazardLayerGroup ||
+    !postMarkerLayerGroup
+  ) {
+    return;
+  }
+
+  heatmapZoneLayerGroup.clearLayers();
+  hazardLayerGroup.clearLayers();
+  postMarkerLayerGroup.clearLayers();
+
+  // 海岸区域データの読み込み前は投稿の描画を待つ
+  if (!loadedCoastalZones) return;
+
+  const validPosts = reports.filter(post => {
+    const lat = Number(post.latitude);
+    const lng = Number(post.longitude);
+
+    return (
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180
+    );
+  });
+
+  // 未回収かつ海岸区域内の投稿
+  const activePosts = validPosts.filter(post => {
+    const status = post.collectionStatus || post.status;
+
+    return (
+      status !== "回収済み" &&
+      isPointInCoastalZones(
+        Number(post.latitude),
+        Number(post.longitude)
+      )
+    );
+  });
+
+  // 約200m単位で投稿を集計
+  const clusters = new Map();
+
+  const CELL_LAT = 0.0018;
+  const CELL_LNG = 0.0022;
+
+  activePosts.forEach(post => {
+    const lat = Number(post.latitude);
+    const lng = Number(post.longitude);
+
+    const gx = Math.floor(lng / CELL_LNG);
+    const gy = Math.floor(lat / CELL_LAT);
+    const key = `${gx}_${gy}`;
+
+    if (!clusters.has(key)) {
+      clusters.set(key, {
+        count: 0,
+        sumLat: 0,
+        sumLng: 0
+      });
+    }
+
+    const cluster = clusters.get(key);
+
+    cluster.count++;
+    cluster.sumLat += lat;
+    cluster.sumLng += lng;
+  });
+
+  // 清掃推奨エリア
+  let areaIndex = 1;
+
+  clusters.forEach(cluster => {
+    const count = cluster.count;
+
+    const centerLat = cluster.sumLat / count;
+    const centerLng = cluster.sumLng / count;
+
+    const isHigh = count >= 3;
+
+    const fillColor = isHigh ? "#ef4444" : "#facc15";
+    const strokeColor = isHigh ? "#dc2626" : "#eab308";
+
+    const statusLabel = isHigh
+      ? "優先清掃エリア（ごみ多め）"
+      : "清掃推奨エリア（ごみ少なめ）";
+
+    L.circle([centerLat, centerLng], {
+      radius: 160,
+      color: strokeColor,
+      fillColor,
+      fillOpacity: isHigh ? 0.60 : 0.55,
+      weight: 2
+    })
+      .bindPopup(`
+        <strong>推奨清掃ゾーン #${areaIndex++}</strong><br>
+        未回収ごみ：${count}件<br>
+        ${statusLabel}
+      `)
+      .addTo(heatmapZoneLayerGroup);
+  });
+
+  // 危険物投稿
+  activePosts
+    .filter(isHazardousAdminPost)
+    .forEach(post => {
+      const lat = Number(post.latitude);
+      const lng = Number(post.longitude);
+
+      L.circle([lat, lng], {
+        radius: 85,
+        color: "#9333ea",
+        fillColor: "#a855f7",
+        fillOpacity: 0.65,
+        weight: 2
+      })
+        .bindPopup(`
+          <strong style="color:#9333ea;">
+            ⚠️ 危険物要注意区域
+          </strong><br>
+          ${escapeHtml(post.comment || "危険物報告あり")}
+        `)
+        .addTo(hazardLayerGroup);
+
+      const dangerIcon = L.divIcon({
+        className: "",
+        html: `
+          <div style="
+            width:36px;
+            height:36px;
+            background:#ef4444;
+            color:white;
+            border:2px solid white;
+            border-radius:50%;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            box-shadow:0 2px 6px rgba(0,0,0,.3);
+            font-size:18px;
+          ">⚠️</div>
+        `,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18]
+      });
+
+      L.marker([lat, lng], {
+        icon: dangerIcon,
+        zIndexOffset: 1000
+      })
+        .bindPopup(createAdminPostPopup(post, true))
+        .addTo(postMarkerLayerGroup);
+    });
+
+  // 通常のごみ投稿マーカー
+  const normalGarbageIcon = L.divIcon({
+    className: "",
+    html: `
+      <div style="
+        width:34px;
+        height:34px;
+        background:#ffffff;
+        border:3px solid #f97316;
+        border-radius:50%;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        box-shadow:0 2px 6px rgba(0,0,0,.25);
+        font-size:18px;
+      ">🗑️</div>
+    `,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -17]
+  });
+
+  validPosts.forEach(post => {
+    const status = post.collectionStatus || post.status;
+
+    // 未回収の危険物は警告マーカーで表示済み
+    if (
+      isHazardousAdminPost(post) &&
+      status !== "回収済み"
+    ) {
+      return;
+    }
+
+    L.marker(
+      [Number(post.latitude), Number(post.longitude)],
+      { icon: normalGarbageIcon }
+    )
+      .bindPopup(createAdminPostPopup(post, false))
+      .addTo(postMarkerLayerGroup);
+  });
+
+  const statusElement = document.getElementById("post-map-status");
+
+  if (statusElement) {
+    statusElement.textContent =
+      `地図表示中：海岸区域・未回収投稿 ${activePosts.length}件・` +
+      `清掃推奨エリア ${clusters.size}か所`;
+  }
+}
+
+// 管理者地図の初期化
 function initPostMap() {
   const mapElement = document.getElementById("post-map");
+  const statusElement = document.getElementById("post-map-status");
 
   if (!mapElement || !window.L) {
-    const status = document.getElementById("post-map-status");
-    if (status) {
-      status.textContent =
+    if (statusElement) {
+      statusElement.textContent =
         "地図ライブラリを読み込めませんでした。";
     }
     return;
@@ -136,6 +539,7 @@ function initPostMap() {
 
   if (postMap) {
     postMap.invalidateSize();
+    renderAdminPostMap();
     return;
   }
 
@@ -157,50 +561,65 @@ function initPostMap() {
     }
   ).addTo(postMap);
 
-  originalMapZones.forEach(zone => {
-    L.circle(zone.center, {
-      radius: zone.radius,
-      color: zone.color,
-      fillColor: zone.color,
-      fillOpacity: 0.35,
-      weight: 2
-    })
-      .addTo(postMap)
-      .bindPopup(zone.popup);
-  });
+  // 描画レイヤー
+  heatmapZoneLayerGroup = L.layerGroup().addTo(postMap);
+  hazardLayerGroup = L.layerGroup().addTo(postMap);
+  postMarkerLayerGroup = L.layerGroup().addTo(postMap);
 
-  L.circle([35.3168, 139.3985], {
-    radius: 200,
-    color: "#a855f7",
-    fillColor: "#a855f7",
-    fillOpacity: 0.35,
-    weight: 2
-  })
-    .addTo(postMap)
-    .bindPopup("<strong>注射器発見要注意区域</strong>");
-
-  const dangerIcon = L.divIcon({
-    className: "",
-    html: '<div class="admin-danger-marker">⚠</div>',
-    iconSize: [32, 32],
-    iconAnchor: [16, 16]
-  });
-
-  L.marker([35.31650, 139.39850], {
-    icon: dangerIcon
-  })
-    .addTo(postMap)
-    .bindPopup(
-      "<strong>危険物の報告地点（サンプル）</strong><br>注射器などの危険物に注意してください。"
-    );
-
-  const status = document.getElementById("post-map-status");
-
-  fetch("./trash_places.geojson")
+  // 最新の海岸区域GeoJSON
+  fetch("./coastal_zones.geojson?v=2")
     .then(response => {
       if (!response.ok) {
-        throw new Error("GeoJSONファイルを読み込めません");
+        throw new Error(`HTTP ${response.status}`);
       }
+
+      return response.json();
+    })
+    .then(data => {
+      if (
+        data.type !== "FeatureCollection" ||
+        !Array.isArray(data.features)
+      ) {
+        throw new Error("海岸区域GeoJSONの形式が不正です。");
+      }
+
+      loadedCoastalZones = data;
+
+      coastalZoneLayer = L.geoJSON(data, {
+        style: () => ({
+          color: "#0891b2",
+          weight: 1,
+          fillColor: "#06b6d4",
+          fillOpacity: 0.25
+        })
+      }).addTo(postMap);
+
+      console.log(
+        "[管理者地図] 海岸区域読み込み完了:",
+        data.features.length
+      );
+
+      renderAdminPostMap();
+    })
+    .catch(error => {
+      console.error(
+        "[管理者地図] 海岸区域GeoJSON読み込みエラー:",
+        error
+      );
+
+      if (statusElement) {
+        statusElement.textContent =
+          "海岸区域データを読み込めませんでした。";
+      }
+    });
+
+  // ごみ置き場GeoJSON
+  fetch("../Untitled.geojson")
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       return response.json();
     })
     .then(data => {
@@ -209,72 +628,79 @@ function initPostMap() {
         data.type !== "FeatureCollection" ||
         !Array.isArray(data.features)
       ) {
-        throw new Error("GeoJSONの形式が不正です");
+        throw new Error("ごみ置き場GeoJSONの形式が不正です。");
       }
 
-      postMapGeoJsonLayer = L.geoJSON(data, {
-        pointToLayer: (feature, latlng) =>
-          L.circleMarker(latlng, {
-            radius: 7,
-            color: "#ffffff",
-            weight: 2,
-            fillColor: "#07805b",
-            fillOpacity: 0.95
-          }),
+      const trashIcon = L.divIcon({
+        className: "",
+        html: `
+          <div style="
+            width:32px;
+            height:32px;
+            background:#059669;
+            color:white;
+            border:2px solid white;
+            border-radius:50%;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            box-shadow:0 2px 5px rgba(0,0,0,.3);
+            font-size:16px;
+          ">🗑️</div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
 
-        style: () => ({
-          color: "#07805b",
-          weight: 3,
-          fillColor: "#10b981",
-          fillOpacity: 0.25
-        }),
+      postMapGeoJsonLayer = L.geoJSON(data, {
+        pointToLayer: (feature, latlng) => {
+          return L.marker(latlng, {
+            icon: trashIcon
+          });
+        },
 
         onEachFeature: (feature, layer) => {
           const props = feature.properties || {};
 
           const name = escapeHtml(
-            props.name || props.名称 || props.title || "ごみ置き場"
+            props.name ||
+            props.名称 ||
+            props.title ||
+            "ごみ置き場"
           );
 
-          const description = escapeHtml(
-            props.description ||
-            props.説明 ||
-            props.comment ||
-            "詳細情報は登録されていません。"
-          );
+          const rawDescription = props.description;
 
-          layer.bindPopup(`<strong>${name}</strong><br>${description}`);
+          const description =
+            rawDescription && typeof rawDescription === "object"
+              ? rawDescription.value || ""
+              : rawDescription || "詳細情報は登録されていません。";
+
+          layer.bindPopup(`
+            <strong>${name}</strong><br>
+            ${escapeHtml(description)}
+          `);
         }
       }).addTo(postMap);
 
-      const count = data.features.length;
-
-      if (status) {
-        status.textContent = count > 0
-          ? `地図表示中：対象エリア・危険物マーカー・GeoJSON地点 ${count} 件`
-          : "地図表示中：対象エリア・危険物マーカーを表示。GeoJSONの地点データは現在0件です。";
-      }
-
-      if (count > 0) {
-        const bounds = postMapGeoJsonLayer.getBounds();
-
-        if (bounds.isValid()) {
-          postMap.fitBounds(bounds.pad(0.15));
-        }
-      }
+      console.log(
+        "[管理者地図] ごみ置き場読み込み完了:",
+        data.features.length
+      );
     })
     .catch(error => {
-      console.warn("GeoJSON読み込みエラー:", error);
-
-      if (status) {
-        status.textContent =
-          "地図は表示中です。GeoJSONを読み込めませんでした。";
-      }
+      console.warn(
+        "[管理者地図] ごみ置き場GeoJSON読み込みエラー:",
+        error
+      );
     });
 
   setTimeout(() => {
-    if (postMap) postMap.invalidateSize();
-  }, 250);
+    if (postMap) {
+      postMap.invalidateSize();
+      renderAdminPostMap();
+    }
+  }, 300);
 }
 
 // デモ投稿
@@ -456,6 +882,31 @@ function updateStats() {
 }
 
 // 投稿一覧
+
+// ==========================================
+// 投稿一括削除の選択状態
+// ==========================================
+const selectedPostIds = new Set();
+let bulkDeletingPosts = false;
+
+function updatePostSelectionUI() {
+  const count = document.querySelector("#selected-post-count");
+  const deleteButton = document.querySelector("#bulk-delete-posts");
+
+  if (!count || !deleteButton) return;
+
+  const validIds = new Set(
+    reports.filter(r => r.dbPostId).map(r => String(r.dbPostId))
+  );
+
+  for (const id of selectedPostIds) {
+    if (!validIds.has(id)) selectedPostIds.delete(id);
+  }
+
+  count.textContent = `${selectedPostIds.size}件選択中`;
+  deleteButton.disabled =
+    bulkDeletingPosts || selectedPostIds.size === 0;
+}
 function reportRow(r, compact = false) {
   let collectionButton = "";
 
@@ -467,7 +918,10 @@ function reportRow(r, compact = false) {
 
   return `
     <tr>
-      <td>${escapeHtml(r.date)}</td>
+      <td>
+        ${!compact && r.dbPostId ? `<input type="checkbox" data-select-post="${escapeHtml(r.dbPostId)}" ${selectedPostIds.has(String(r.dbPostId)) ? "checked" : ""} aria-label="投稿を選択">` : ""}
+        ${escapeHtml(r.date)}
+      </td>
       <td>
         <span class="table-place">${escapeHtml(r.place)}</span>
         <span class="table-sub">${r.dbPostId ? "実際の投稿" : "デモ位置情報"}</span>
@@ -881,6 +1335,93 @@ document.addEventListener("click", async e => {
   }
 });
 
+
+// ==========================================
+// 投稿一括選択・一括削除
+// ==========================================
+
+document.addEventListener("change", e => {
+  const checkbox = e.target.closest("[data-select-post]");
+  if (!checkbox) return;
+
+  const postId = String(checkbox.dataset.selectPost);
+
+  if (checkbox.checked) {
+    selectedPostIds.add(postId);
+  } else {
+    selectedPostIds.delete(postId);
+  }
+
+  updatePostSelectionUI();
+});
+
+// 選択解除
+document.querySelector("#clear-post-selection")
+  ?.addEventListener("click", () => {
+    selectedPostIds.clear();
+    renderReports();
+    updatePostSelectionUI();
+  });
+
+// 一括削除
+document.querySelector("#bulk-delete-posts")
+  ?.addEventListener("click", async () => {
+    if (bulkDeletingPosts) return;
+
+    const targets = reports.filter(
+      r => r.dbPostId &&
+      selectedPostIds.has(String(r.dbPostId))
+    );
+
+    if (targets.length === 0) {
+      showToast("削除対象の投稿がありません。");
+      return;
+    }
+
+    if (!confirm(
+      `選択した${targets.length}件の投稿を削除しますか？\nこの操作は取り消せません。`
+    )) return;
+
+    bulkDeletingPosts = true;
+    updatePostSelectionUI();
+
+    let success = 0;
+    let failure = 0;
+
+    try {
+      for (const report of targets) {
+        try {
+          await deleteGarbagePost(dataConnect, {
+            postId: report.dbPostId
+          });
+
+          selectedPostIds.delete(String(report.dbPostId));
+          success++;
+
+        } catch (error) {
+          console.error("一括削除エラー:", report.dbPostId, error);
+          failure++;
+        }
+      }
+
+      await loadRealReports(false);
+
+      alert(
+        `一括削除が終了しました。\n成功：${success}件\n失敗：${failure}件`
+      );
+
+    } catch (error) {
+      console.error("一覧の再読み込みエラー:", error);
+
+      alert(
+        `一覧の更新に失敗しました。\n成功：${success}件\n失敗：${failure}件`
+      );
+
+    } finally {
+      bulkDeletingPosts = false;
+      updatePostSelectionUI();
+    }
+  });
 // 検索・フィルター
 $("#report-search").addEventListener("input", renderReports);
 $("#status-filter").addEventListener("change", renderReports);
@@ -1018,6 +1559,7 @@ async function loadRealReports(showMessage = true) {
           collectorName: p.collector?.displayName || (isCollected ? "管理者" : ""),
 
           collectedAt: formatDate(p.collectedAt),
+          postedAt: p.postedAt,
 
           danger: Boolean(p.hazardous),
 
@@ -1035,6 +1577,7 @@ async function loadRealReports(showMessage = true) {
     );
 
     refresh();
+    renderAdminPostMap();
 
     if (showMessage) {
       showToast(`実際の投稿を ${posts.length} 件読み込みました`);
@@ -1048,3 +1591,4 @@ async function loadRealReports(showMessage = true) {
     }
   }
 }
+
