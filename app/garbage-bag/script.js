@@ -1,4 +1,4 @@
-import {
+﻿import {
     initializeMapAuth,
     submitGarbagePlaceReport
 } from "../database.js";
@@ -54,7 +54,7 @@ async function initializePage() {
 // ==========================================
 
 async function loadDesignatedPlaces() {
-    const response = await fetch("/app/Untitled.geojson");
+    const response = await fetch("/app/Untitled.firebase-storage.geojson");
 
     if (!response.ok) {
         throw new Error("指定設置場所のデータを読み込めませんでした。");
@@ -425,5 +425,6 @@ document.getElementById("back-button").addEventListener("click", () => {
 // ==========================================
 
 initializePage();
+
 
 

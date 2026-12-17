@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -17,16 +17,40 @@
     <!-- 既存の style.css?v=2 -->
     
     <style>html,body,#leaflet-map{width:100%;height:100%;margin:0;padding:0}.side-menu-drawer{z-index:50;background-color:#f8fafc;flex-direction:column;width:280px;padding:1.5rem;transition:transform .3s ease-in-out;display:flex;position:fixed;top:0;bottom:0;left:0}.side-menu-drawer.is-closed{transform:translate(-100%)}.menu-overlay{z-index:40;background-color:#00000080;position:fixed;inset:0}.fullscreen-page{z-index:30;color:#f8fafc;background-color:#f8fafc;position:fixed;inset:0;overflow-y:auto}.hamburger-btn,.drawer-close-btn,.back-to-map-btn{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;justify-content:center;align-items:center;padding:.75rem;display:inline-flex;box-shadow:0 4px 6px -1px #0000001a}.geo-status-badge{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background-color:#0f172ad9;border:1px solid #334155;border-radius:9999px;align-items:center;gap:.5rem;padding:.5rem 1rem;font-size:.875rem;display:flex;box-shadow:0 4px 6px -1px #0000001a}.drawer-header{border-bottom:1px solid #334155;align-items:center;gap:1rem;margin-bottom:1rem;padding-bottom:1rem;display:flex}.drawer-title{font-size:1.25rem;font-weight:700}.drawer-nav{flex-direction:column;gap:.5rem;display:flex}.drawer-item{text-align:left;border-radius:.5rem;padding:.75rem 1rem;transition:background-color .2s}.drawer-item:hover{background-color:#1e293b}.trash-item{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;gap:1rem;padding:1rem;display:flex;box-shadow:0 1px 3px #0000001a}.trash-image-placeholder{color:#cbd5e1;background-color:#334155;border-radius:.375rem;justify-content:center;align-items:center;width:80px;height:80px;font-size:.75rem;display:flex}.custom-pin-danger,.custom-trash-icon,.custom-user-icon,.garbage-post-icon{background:0 0!important;border:none!important}body.auth-checking{visibility:hidden}body.auth-ready{visibility:visible}</style>
-  <script type="module" crossorigin src="/assets/app/index-6B3I86P7.js"></script>
+  <script type="module" crossorigin src="/assets/app/index-FeKptgF-.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-DKOGHIxP.js">
   <link rel="modulepreload" crossorigin href="/assets/database-DmIaDExZ.js">
-  <link rel="stylesheet" crossorigin href="/assets/index-DbqN2xzk.css">
+  <link rel="stylesheet" crossorigin href="/assets/index-CQ3yyQ3i.css">
 </head>
 <body class="bg-slate-950 font-sans text-slate-100 overflow-hidden auth-checking">
 
     <!-- 🗺️ 地図エリア -->
     <div id="leaflet-map" class="absolute inset-0 z-0" aria-label="インタラクティブマップ"></div>
+
+    <!-- 🗑️ ごみ置き場マーカー表示切替ボタン -->
+    <button
+        id="trash-place-toggle-btn" style="bottom: 160px; touch-action: manipulation;"
+        type="button"
+        aria-label="ごみ置き場マーカーを表示"
+        aria-pressed="false"
+        title="ごみ置き場マーカーを表示"
+        class="absolute right-6 z-20 px-3 h-12 rounded-xl bg-slate-900/95 border border-emerald-500/70 text-white shadow-xl flex items-center justify-center gap-2 hover:bg-slate-700 transition"
+        style="bottom: 160px;">
+        <i class="fa-solid fa-trash-can text-emerald-400 text-lg"></i>
+        <span class="text-xs font-bold">ごみ置き場</span>
+    </button>
+
+    <!-- 📍 現在地へ滑らかに移動するボタン -->
+    <button
+        id="map-current-location-btn"
+        type="button"
+        aria-label="現在地へ移動して拡大"
+        title="現在地へ移動して拡大"
+        class="absolute right-6 z-20 w-12 h-12 rounded-full bg-slate-900/95 border border-slate-600 text-white shadow-xl flex items-center justify-center hover:bg-slate-700 transition"
+        style="bottom: 100px;">
+        <i class="fa-solid fa-crosshairs text-xl"></i>
+    </button>
 
     <!-- ⏱️ タイムスライダーパネル（左下） -->
     <div id="time-slider-panel" class="absolute bottom-6 left-6 right-16 max-w-md z-10 bg-slate-900/90 backdrop-blur-md px-4 py-3 rounded-2xl border border-slate-700 shadow-xl">
@@ -184,13 +208,14 @@
         </div>
 
         <div id="notification-detail-view" class="hidden p-4 max-w-2xl mx-auto w-full">
-            <button id="notification-detail-back"
-                class="mb-5 text-sky-400 flex items-center gap-2">
-                <i class="fa-solid fa-chevron-left"></i>
-                通知一覧に戻る
-            </button>
-
-            <article class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+<article class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+    <div class="flex justify-start px-5 pt-2">
+        <button id="notification-detail-back"
+            class="text-white flex items-center gap-2">
+            <i class="fa-solid fa-chevron-left"></i>
+            通知一覧に戻る
+        </button>
+    </div>
                 <div id="notification-detail-photo"
                     class="bg-slate-900 min-h-40 flex items-center justify-center">
                 </div>
@@ -222,6 +247,8 @@
     <script>
         let map;
         let userMarker = null;
+        let trashPlaceLayerGroup = null;
+        let trashPlaceVisible = false;
 
         // 🟡 従来の円領域（GPS判定・海岸判定用に維持）
         const allowedZones = [
@@ -711,6 +738,9 @@
             hazardLayerGroup = L.layerGroup().addTo(map);
             postMarkerLayerGroup = L.layerGroup().addTo(map);
 
+            // ごみ置き場専用レイヤー（初期状態は非表示）
+            trashPlaceLayerGroup = L.layerGroup();
+
             // 🔷 coastal_zones.geojson?v=2 の読み込み完了後にDB同期を実行
             fetch('./coastal_zones.geojson?v=2')
                 .then(response => {
@@ -766,6 +796,7 @@
                 .then(response => response.ok ? response.json() : null)
                 .then(data => {
                     if (!data) return;
+                    trashPlaceLayerGroup.clearLayers();
                     L.geoJSON(data, {
                         pointToLayer: (feature, latlng) => L.marker(latlng, { icon: customTrashIcon }),
                         onEachFeature: (feature, layer) => {
@@ -779,7 +810,7 @@
                                 </div>
                             `);
                         }
-                    }).addTo(map);
+                    }).addTo(trashPlaceLayerGroup);
                 })
                 .catch(error => console.warn('Untitled.geojsonの読み込みをスキップしました:', error));
         }
@@ -892,6 +923,91 @@
         document.getElementById('menu-close-btn').addEventListener('click', () => toggleMenu(false));
         overlay.addEventListener('click', () => toggleMenu(false));
 
+        // 🗑️ ごみ置き場マーカーの表示・非表示切替
+        document.getElementById('trash-place-toggle-btn')
+            .addEventListener('click', (event) => {
+                if (!map || !trashPlaceLayerGroup) return;
+
+                const button = event.currentTarget;
+                trashPlaceVisible = !trashPlaceVisible;
+
+                if (trashPlaceVisible) {
+                    trashPlaceLayerGroup.addTo(map);
+                } else {
+                    map.removeLayer(trashPlaceLayerGroup);
+                }
+
+                button.setAttribute('aria-pressed', String(trashPlaceVisible));
+                button.setAttribute(
+                    'aria-label',
+                    trashPlaceVisible
+                        ? 'ごみ置き場マーカーを非表示'
+                        : 'ごみ置き場マーカーを表示'
+                );
+                button.title = trashPlaceVisible
+                    ? 'ごみ置き場マーカーを非表示'
+                    : 'ごみ置き場マーカーを表示';
+
+                button.classList.toggle('bg-emerald-700', trashPlaceVisible);
+                button.classList.toggle('border-emerald-400', trashPlaceVisible);
+                button.classList.toggle('bg-slate-900/95', !trashPlaceVisible);
+            });
+
+        // 📍 現在地へ滑らかに移動・拡大
+        document.getElementById('map-current-location-btn')
+            .addEventListener('click', () => {
+                if (!map) return;
+
+                // すでにGPS位置を取得できている場合
+                if (userMarker) {
+                    const target = userMarker.getLatLng();
+
+                    map.flyTo(
+                        target,
+                        Math.max(map.getZoom(), 17),
+                        {
+                            animate: true,
+                            duration: 1.6,
+                            easeLinearity: 0.25
+                        }
+                    );
+                    return;
+                }
+
+                // まだ現在地を取得できていない場合
+                if (!navigator.geolocation) {
+                    updateStatusBadge(false, "位置情報に対応していません");
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const target = [
+                            position.coords.latitude,
+                            position.coords.longitude
+                        ];
+
+                        map.flyTo(
+                            target,
+                            Math.max(map.getZoom(), 17),
+                            {
+                                animate: true,
+                                duration: 1.6,
+                                easeLinearity: 0.25
+                            }
+                        );
+                    },
+                    () => {
+                        updateStatusBadge(false, "現在地を取得できませんでした");
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 5000
+                    }
+                );
+            });
+
         document.getElementById('nav-notice-btn').addEventListener('click', () => showPage(pages[0]));
         document.getElementById('nav-trash-btn').addEventListener('click', () => {
             syncFromDatabase();
@@ -924,7 +1040,11 @@
 
             photoArea.replaceChildren();
 
-            if (photoUrl && /^https:\/\//i.test(photoUrl)) {
+            if (
+    photoUrl &&
+    (/^https:\/\//i.test(photoUrl) ||
+     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+) {
                 const image = document.createElement('img');
                 image.src = photoUrl;
                 image.alt = '回収されたごみの写真';
@@ -975,7 +1095,11 @@
 
                 const photoUrl = post?.photoUrl;
 
-                if (photoUrl && /^https:\/\//i.test(photoUrl)) {
+                if (
+    photoUrl &&
+    (/^https:\/\//i.test(photoUrl) ||
+     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+) {
                     const image = document.createElement('img');
                     image.src = photoUrl;
                     image.alt = 'ごみの写真';
@@ -1161,3 +1285,10 @@
     </script>
 </body>
 </html>
+
+
+
+
+
+
+
