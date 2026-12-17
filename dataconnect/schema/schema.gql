@@ -47,6 +47,15 @@ type GarbagePost @table(name: "garbage_posts", key: ["postId"]) {
   hazardous: Boolean
   aiResult: String @col(name: "ai_result")
 
+  # AI判定詳細・集計情報
+  aiDetails: String @col(name: "ai_details")
+  aiDetectedCount: Int @col(name: "ai_detected_count")
+  aiHazardousCount: Int @col(name: "ai_hazardous_count")
+  aiStatus: String @col(name: "ai_status")
+  aiAnalyzedAt: Timestamp @col(name: "ai_analyzed_at")
+  aiImagePath: String @col(name: "ai_image_path")
+  aiModelVersion: String @col(name: "ai_model_version")
+
   # 回収情報
   collector: User @ref(fields: "collectorId")
   collectorId: UUID @col(name: "collector_id")
@@ -68,11 +77,18 @@ type GarbagePlace @table(name: "garbage_places", key: ["garbagePlaceId"]) {
   collectionStatus: String! @col(name: "collection_status")
   placeAt: Timestamp! @col(name: "place_at")
 
+  photoUrl: String! @col(name: "photo_url")
   note: String
   placeName: String @col(name: "place_name")
 
+  # 実際に撮影・設置した場所のGPS
   latitude: Float
   longitude: Float
+
+  # GeoJSONに登録された指定地点の座標
+  designatedLatitude: Float! @col(name: "designated_latitude")
+  designatedLongitude: Float! @col(name: "designated_longitude")
+
   address: String
 }
 

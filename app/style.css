@@ -205,3 +205,76 @@ html, body, #leaflet-map {
     background: transparent !important;
     border: none !important;
 }
+/* ごみ一覧画面の配色 */
+#trash-page {
+    background-color: #0f172a;
+    color: #ffffff;
+}
+
+#trash-page > header {
+    background-color: #0f172a;
+    color: #ffffff;
+}
+
+#trash-page > header .back-to-map-btn,
+#trash-page > header .back-to-map-btn i,
+#trash-page > header h1 {
+    color: #ffffff !important;
+}
+
+/* 通知画面の配色 */
+#notify-page {
+    background-color: #0f172a;
+    color: #ffffff;
+}
+
+#notify-page > header {
+    background-color: #0f172a;
+    color: #ffffff;
+}
+
+#notify-page > header .back-to-map-btn,
+#notify-page > header .back-to-map-btn i,
+#notify-page > header h1 {
+    color: #ffffff !important;
+}
+
+/* 通知詳細：一覧に戻るボタン */
+#notification-detail-back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: #ffffff !important;
+    background-color: transparent;
+    border: none;
+    cursor: pointer;
+    margin: 20px 20px 12px auto !important;
+    padding: 8px 10px;
+    width: fit-content;
+}
+
+#notification-detail-back i {
+    color: #ffffff !important;
+}
+
+
+/* 通知詳細：カード内の一覧に戻るボタン */
+#notification-detail-back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: #ffffff !important;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    margin: 0 !important;
+    padding: 8px 10px;
+    width: fit-content;
+}
+
+#notification-detail-back i {
+    color: #ffffff !important;
+}
+

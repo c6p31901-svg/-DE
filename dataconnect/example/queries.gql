@@ -76,18 +76,19 @@ query ListGarbagePosts @auth(level: PUBLIC) {
 query ListGarbagePlaces @auth(level: PUBLIC) {
   garbagePlaces {
     garbagePlaceId
-
     placer {
       userId
       displayName
     }
-
     collectionStatus
     placeAt
+    photoUrl
     note
     placeName
     latitude
     longitude
+    designatedLatitude
+    designatedLongitude
     address
   }
 }
@@ -139,8 +140,16 @@ query ListAnnouncements @auth(level: PUBLIC) {
 # 通知一覧
 # ==========================================
 
-query ListNotifications @auth(level: PUBLIC) {
-  notifications {
+query ListNotifications @auth(level: USER) {
+
+  notifications(
+    where: {
+      user: {
+        firebaseUid: { eq_expr: "auth.uid" }
+      }
+    }
+    orderBy: { notifiedAt: DESC }
+  ) {
     notificationId
 
     user {
@@ -148,12 +157,17 @@ query ListNotifications @auth(level: PUBLIC) {
       displayName
     }
 
-    post {
-      postId
-    }
-
     notificationContent
     notifiedAt
+
+    post {
+      postId
+      photoUrl
+      collectedAt
+      collector {
+        displayName
+      }
+    }
   }
 }
 
@@ -198,5 +212,53 @@ query GetUserByFirebaseUid(
     lineUserId
     displayName
     userType
+  }
+}
+
+# ==========================================
+# AI判定結果・集計用投稿一覧
+# 管理者2名のみ取得可能
+# ==========================================
+
+query ListGarbagePostsForAdmin
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePosts {
+    postId
+
+    user {
+      userId
+      displayName
+    }
+
+    category {
+      categoryId
+      categoryName
+    }
+
+    photoUrl
+    latitude
+    longitude
+    comment
+    postedAt
+    garbageSize
+    hazardous
+    aiResult
+
+    aiDetails
+    aiDetectedCount
+    aiHazardousCount
+    aiStatus
+    aiAnalyzedAt
+    aiImagePath
+    aiModelVersion
+
+    collector {
+      userId
+      displayName
+    }
+
+    collectedAt
+    collectionStatus
+    note
   }
 }

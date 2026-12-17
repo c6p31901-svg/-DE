@@ -7,13 +7,22 @@ import {
 } from "firebase/auth";
 
 import { getDataConnect } from "firebase/data-connect";
+import {
+    getStorage,
+    ref,
+    uploadBytes,
+    getDownloadURL,
+    deleteObject
+} from "firebase/storage";
 
 import {
     connectorConfig,
     listGarbagePosts,
+    listNotifications,
     markGarbagePostCollectedByUser,
     getUserByFirebaseUid,
-    createUser
+    createUser,
+    createGarbagePlace
 } from "../src/dataconnect-generated/esm/index.esm.js";
 
 const firebaseConfig = {
@@ -240,6 +249,27 @@ export async function fetchGarbagePosts() {
 }
 
 
+
+// ==========================================
+// 自分宛ての通知一覧取得
+// ==========================================
+
+export async function fetchMyNotifications() {
+    await auth.authStateReady();
+
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error("通知を確認するにはLINEログインが必要です。");
+    }
+
+    // DBユーザー登録状態を確認
+    await ensureMapUser(user);
+
+    const result = await listNotifications(dataConnect);
+
+    return result.data?.notifications ?? [];
+}
 // ==========================================
 // ごみ回収済み登録
 // ==========================================
@@ -271,4 +301,124 @@ export async function markPostCollected(postId) {
     );
 
     return true;
+}
+
+// ==========================================
+// ごみ袋設置報告：写真アップロードとDB保存
+// ==========================================
+
+export async function submitGarbagePlaceReport({
+    file,
+    latitude,
+    longitude,
+    placeName,
+    designatedLatitude,
+    designatedLongitude,
+    note
+}) {
+    await auth.authStateReady();
+
+    const user = auth.currentUser;
+
+    if (!user) {
+        throw new Error("LINEログインが必要です。");
+    }
+
+    await ensureMapUser(user);
+
+    if (!(file instanceof File)) {
+        throw new Error("写真を選択してください。");
+    }
+
+    if (!file.type.startsWith("image/")) {
+        throw new Error("画像ファイルを選択してください。");
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        throw new Error("写真は10MB以下にしてください。");
+    }
+
+    const values = [
+        latitude,
+        longitude,
+        designatedLatitude,
+        designatedLongitude
+    ];
+
+    if (!values.every(Number.isFinite)) {
+        throw new Error("位置情報が正しく取得できていません。");
+    }
+
+    if (!placeName) {
+        throw new Error("設置場所が特定できていません。");
+    }
+
+    const extensionByType = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+    };
+
+    const extension = extensionByType[file.type];
+
+    if (!extension) {
+        throw new Error("JPEG、PNG、WebP形式の写真を使用してください。");
+    }
+
+    const storage = getStorage(firebaseApp);
+
+    const storagePath =
+        `garbage-places/${user.uid}/` +
+        `${Date.now()}_${crypto.randomUUID()}.${extension}`;
+
+    const imageRef = ref(storage, storagePath);
+
+    // 先にFirebase Storageへ写真を保存
+    const uploadResult = await uploadBytes(
+        imageRef,
+        file,
+        {
+            contentType: file.type
+        }
+    );
+
+    const photoUrl = await getDownloadURL(uploadResult.ref);
+
+    try {
+        // 写真URLと設置場所情報をData Connectへ保存
+        const result = await createGarbagePlace(
+            dataConnect,
+            {
+                photoUrl,
+                latitude,
+                longitude,
+                placeName,
+                designatedLatitude,
+                designatedLongitude,
+                note: note || null
+            }
+        );
+
+        const reportId =
+            result.data?.garbagePlace_insert?.garbagePlaceId;
+
+        if (!reportId) {
+            throw new Error("報告データの保存結果を確認できませんでした。");
+        }
+
+        return {
+            reportId,
+            photoUrl
+        };
+
+    } catch (error) {
+        // DB保存に失敗した場合、アップロード済み写真を削除
+        try {
+            await deleteObject(imageRef);
+        } catch (deleteError) {
+            console.error("アップロード写真の削除に失敗:", deleteError);
+        }
+
+        throw error;
+    }
 }

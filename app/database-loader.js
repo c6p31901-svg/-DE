@@ -1,5 +1,6 @@
 import {
     fetchGarbagePosts,
+    fetchMyNotifications,
     markPostCollected,
     initializeMapAuth,
     subscribeMapAuth,
@@ -7,6 +8,7 @@ import {
 } from "./database.js";
 
 window.fetchGarbagePosts = fetchGarbagePosts;
+window.fetchMyNotifications = fetchMyNotifications;
 window.markPostCollected = markPostCollected;
 
 window.initializeMapAuth = initializeMapAuth;

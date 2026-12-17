@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { createUser, createGarbageCategory, createGarbagePost, deleteGarbagePost, markGarbagePostCollected, markGarbagePostUncollected, markGarbagePostCollectedByUser, listUsers, listGarbageCategories, listGarbagePosts } from '@dataconnect/generated';
+import { createUser, createGarbageCategory, createGarbagePost, deleteGarbagePost, markGarbagePostCollected, markGarbagePostUncollected, markGarbagePostCollectedByUser, createGarbagePlace, listUsers, listGarbageCategories } from '@dataconnect/generated';
 
 
 // Operation CreateUser:  For variables, look at type CreateUserVars in ../index.d.ts
@@ -38,14 +38,14 @@ const { data } = await MarkGarbagePostUncollected(dataConnect, markGarbagePostUn
 // Operation MarkGarbagePostCollectedByUser:  For variables, look at type MarkGarbagePostCollectedByUserVars in ../index.d.ts
 const { data } = await MarkGarbagePostCollectedByUser(dataConnect, markGarbagePostCollectedByUserVars);
 
+// Operation CreateGarbagePlace:  For variables, look at type CreateGarbagePlaceVars in ../index.d.ts
+const { data } = await CreateGarbagePlace(dataConnect, createGarbagePlaceVars);
+
 // Operation ListUsers: 
 const { data } = await ListUsers(dataConnect);
 
 // Operation ListGarbageCategories: 
 const { data } = await ListGarbageCategories(dataConnect);
-
-// Operation ListGarbagePosts: 
-const { data } = await ListGarbagePosts(dataConnect);
 
 
 ```
