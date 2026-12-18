@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -227,6 +227,23 @@
             { id: 'east', name: '東側エリア', center: [35.3168, 139.4010], radius: 600 }
         ];
 
+        // 文教大学 湘南キャンパス（四角形エリア）
+        const bunkyoRectZone = {
+            id: 'bunkyo',
+            name: '文教大学 湘南キャンパス',
+            bounds: [
+                [35.3679, 139.4108],
+                [35.3717, 139.4161]
+            ]
+        };
+
+        // 座標が四角形エリア内にあるか判定
+        function isPointInRect(lat, lng, bounds) {
+            const [[south, west], [north, east]] = bounds;
+            return lat >= south && lat <= north &&
+                   lng >= west && lng <= east;
+        }
+
         // 🔷 外部GeoJSONデータ保存用変数
         let loadedCoastalZones = null;
 
@@ -270,6 +287,11 @@
                 if (turf.distance(pt, zoneCenter, { units: 'meters' }) <= zone.radius) {
                     return true;
                 }
+            }
+
+            // 文教大学 湘南キャンパス内かチェック
+            if (isPointInRect(lat, lng, bunkyoRectZone.bounds)) {
+                return true;
             }
 
             // 2. coastal_zones.geojson のエリア内かチェック
@@ -685,6 +707,19 @@
             // ごみ置き場専用レイヤー（初期状態は非表示）
             trashPlaceLayerGroup = L.layerGroup();
 
+            // 文教大学 湘南キャンパスの四角形エリア
+            L.rectangle(bunkyoRectZone.bounds, {
+                color: '#06b6d4',
+                fillColor: '#0891b2',
+                fillOpacity: 0.25,
+                weight: 2
+            }).bindPopup(`
+                <div class="p-1 text-slate-900">
+                    <strong class="text-sm font-bold">${escapeHtml(bunkyoRectZone.name)}</strong><br>
+                    <span class="text-xs text-slate-600">対象エリア（四角形）</span>
+                </div>
+            `).addTo(map);
+
             // 🔷 coastal_zones.geojson?v=2 の読み込み完了後にDB同期を実行
             fetch('./coastal_zones.geojson?v=2')
                 .then(response => {
@@ -793,6 +828,10 @@
                             detectedZoneName = zone.name;
                             break;
                         }
+                    }
+
+                    if (!detectedZoneName && isPointInRect(lat, lng, bunkyoRectZone.bounds)) {
+                        detectedZoneName = bunkyoRectZone.name;
                     }
 
                     if (!detectedZoneName && loadedCoastalZones && loadedCoastalZones.features) {
