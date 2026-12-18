@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -162,37 +162,10 @@
         aria-label="現在地へ移動して拡大"
         title="現在地へ移動して拡大"
         class="absolute right-6 z-20 w-12 h-12 rounded-full bg-slate-900/95 border border-slate-600 text-white shadow-xl flex items-center justify-center hover:bg-slate-700 transition"
-        style="bottom: 100px;">
+        style="bottom: 100px; touch-action: manipulation;">
         <i class="fa-solid fa-crosshairs text-xl"></i>
     </button>
-
-    <!-- ⏱️ タイムスライダーパネル（左下） -->
-    <div id="time-slider-panel" class="absolute bottom-6 left-6 right-16 max-w-md z-10 bg-slate-900/90 backdrop-blur-md px-4 py-3 rounded-2xl border border-slate-700 shadow-xl">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="flex items-center gap-2">
-                <i class="fa-regular fa-clock text-cyan-400 text-sm"></i>
-                <span class="text-xs font-bold text-slate-100">時系列フィルター</span>
-                <span id="time-slider-label" class="text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">全期間</span>
-            </div>
-            <div class="flex items-center gap-2">
-                <span id="time-slider-count" class="text-[11px] text-slate-300 font-medium"></span>
-                <button id="time-slider-play-btn" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-600 transition">
-                    ▶ 再生
-                </button>
-            </div>
-        </div>
-        <input id="time-slider-input" type="range" min="0" max="4" step="1" value="4" aria-label="表示期間スライダー" class="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
-        <div class="flex justify-between text-[10px] text-slate-400 mt-1 select-none">
-            <span>24h以内</span>
-            <span>3日以内</span>
-            <span>7日以内</span>
-            <span>14日以内</span>
-            <span>全期間</span>
-        </div>
-        <div id="time-slider-cutoff" class="text-[10px] text-slate-400 mt-1 text-right">すべての投稿データを表示中</div>
-    </div>
-
-    <!-- ☰ ハンバーガーボタン & GPSステータス -->
+<!-- ☰ ハンバーガーボタン & GPSステータス -->
     <div class="absolute top-6 left-6 z-10 flex items-center gap-3">
         <button id="menu-open-btn" aria-label="メニューを開く" class="hamburger-btn">
             <i class="fa-solid fa-bars text-xl"></i>
@@ -204,54 +177,41 @@
         </div>
     </div>
 
-    <!-- 📊 ヒートマップ凡例（右上） -->
-    <div class="absolute top-6 right-6 z-10 bg-slate-900/85 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-slate-700 shadow-lg text-xs space-y-1.5">
-        <div class="font-bold text-slate-100 flex items-center justify-between gap-3">
-            <span>推奨清掃区域</span>
-            <span id="db-sync-status" class="text-[10px] text-amber-400 font-normal">DB接続中...</span>
+    <!-- ログイン状態・推奨清掃区域カード -->
+    <div id="map-top-cards" class="absolute top-6 right-6 z-20 flex flex-col items-end gap-2" style="width: auto; max-width: calc(100vw - 3rem);">
+        <div id="map-auth-panel" class=" bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-lg p-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div id="map-auth-status" class="text-xs text-slate-300">ログイン状態を確認中...</div>
+                <div id="map-auth-name" class="text-sm font-bold text-white truncate"></div>
+            </div>
+            <button id="map-line-login" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-bold">LINEログイン</button>
+            <button id="map-line-logout" type="button" class="hidden shrink-0 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs">ログアウト</button>
         </div>
-        <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3 rounded-sm bg-red-500/75 border border-red-400 inline-block"></span>
-            <span class="text-slate-200">ゴミ多め（3件以上）</span>
-        </div>
-        <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3 rounded-sm bg-yellow-400/65 border border-blue-400 inline-block"></span>
-            <span class="text-slate-200">ゴミ少なめ（1〜2件）</span>
-        </div>
-        <div class="flex items-center gap-2">
-            <span class="w-3.5 h-3 rounded-sm bg-purple-500/80 border border-purple-300 inline-block"></span>
-            <span class="text-slate-200">危険物要注意（⚠️）</span>
+        <div id="recommend-area-card" class=" bg-slate-900/85 backdrop-blur-md rounded-xl border border-slate-700 shadow-lg text-xs overflow-hidden">
+            <button id="recommend-area-toggle" type="button" aria-expanded="false" aria-controls="recommend-area-details" class="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left font-bold text-slate-100 hover:bg-slate-800/70 transition" style="touch-action: manipulation;">
+                <span>推奨清掃区域</span>
+                <i id="recommend-area-chevron" class="fa-solid fa-chevron-down text-slate-300 transition-transform duration-200"></i>
+            </button>
+            <div id="recommend-area-details" class="hidden px-3.5 pb-3 space-y-1.5">
+                <div class="font-bold text-slate-100 flex items-center justify-between gap-3">
+                    <span>凡例</span>
+                    <span id="db-sync-status" class="text-[10px] text-amber-400 font-normal">DB接続中...</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3 rounded-sm bg-red-500/75 border border-red-400 inline-block"></span>
+                    <span class="text-slate-200">ゴミ多め（3件以上）</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3 rounded-sm bg-yellow-400/65 border border-blue-400 inline-block"></span>
+                    <span class="text-slate-200">ゴミ少なめ（1〜2件）</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3 rounded-sm bg-purple-500/80 border border-purple-300 inline-block"></span>
+                    <span class="text-slate-200">危険物要注意（⚠️）</span>
+                </div>
+            </div>
         </div>
     </div>
-
-    <!-- LINEログイン状態 -->
-    <div id="map-auth-panel"
-         class="absolute right-6 z-20 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-lg p-3 flex items-center gap-3"
-         style="top: 175px; max-width: calc(100vw - 3rem);">
-
-        <div class="min-w-0">
-            <div id="map-auth-status"
-                 class="text-xs text-slate-300">
-                ログイン状態を確認中...
-            </div>
-            <div id="map-auth-name"
-                 class="text-sm font-bold text-white truncate">
-            </div>
-        </div>
-
-        <button id="map-line-login"
-                type="button"
-                class="shrink-0 px-3 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-bold">
-            LINEログイン
-        </button>
-
-        <button id="map-line-logout"
-                type="button"
-                class="hidden shrink-0 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs">
-            ログアウト
-        </button>
-    </div>
-
     <!-- ⬛ メニュー背景オーバーレイ -->
     <div id="menu-overlay" class="menu-overlay hidden"></div>
 
@@ -454,34 +414,7 @@
         ];
 
         function filterPostsByTimeSlider(posts) {
-            const sliderEl = document.getElementById('time-slider-input');
-            const labelEl = document.getElementById('time-slider-label');
-            const countEl = document.getElementById('time-slider-count');
-            const cutoffEl = document.getElementById('time-slider-cutoff');
-
-            const stepIndex = sliderEl ? Number(sliderEl.value) : 4;
-            const step = TIME_FILTER_STEPS[stepIndex] || TIME_FILTER_STEPS[4];
-
-            let filtered = posts;
-            if (step.hours !== null) {
-                const cutoffMs = Date.now() - step.hours * 60 * 60 * 1000;
-                filtered = posts.filter(p => {
-                    if (!p.postedAt) return false;
-                    const t = new Date(p.postedAt).getTime();
-                    return !Number.isNaN(t) && t >= cutoffMs;
-                });
-                if (cutoffEl) {
-                    const d = new Date(cutoffMs);
-                    const formatted = d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                    cutoffEl.textContent = formatted + ' 以降の投稿を表示';
-                }
-            } else if (cutoffEl) {
-                cutoffEl.textContent = 'すべての投稿データを表示中';
-            }
-
-            if (labelEl) labelEl.textContent = step.label;
-            if (countEl) countEl.textContent = '表示: ' + filtered.length + ' / ' + posts.length + '件';
-            return filtered;
+            return posts;
         }
 
         function setupTimeSliderControls() {
@@ -996,9 +929,9 @@
                     }
 
                     if (detectedZoneName) {
-                        updateStatusBadge(true, `${detectedZoneName}: DB登録可能`);
+                        updateStatusBadge(true, "エリア内");
                     } else {
-                        updateStatusBadge(false, "エリア外: DB反映除外");
+                        updateStatusBadge(false, "エリア外");
                     }
                 },
                 (error) => {
@@ -1338,7 +1271,20 @@
         // ======================================
         // 地図画面のLINEログイン
         // ======================================
-        window.addEventListener('DOMContentLoaded', async () => {
+                // 推奨清掃区域カードの折り畳み
+        const recommendAreaToggle = document.getElementById("recommend-area-toggle");
+        const recommendAreaDetails = document.getElementById("recommend-area-details");
+        const recommendAreaChevron = document.getElementById("recommend-area-chevron");
+
+        if (recommendAreaToggle && recommendAreaDetails && recommendAreaChevron) {
+            recommendAreaToggle.addEventListener("click", () => {
+                const isExpanded = recommendAreaToggle.getAttribute("aria-expanded") === "true";
+                recommendAreaToggle.setAttribute("aria-expanded", String(!isExpanded));
+                recommendAreaDetails.classList.toggle("hidden", isExpanded);
+                recommendAreaChevron.classList.toggle("rotate-180", !isExpanded);
+            });
+        }
+window.addEventListener('DOMContentLoaded', async () => {
             const loginButton = document.getElementById('map-line-login');
             const logoutButton = document.getElementById('map-line-logout');
             const authStatus = document.getElementById('map-auth-status');
@@ -1411,6 +1357,11 @@
     </script>
 </body>
 </html>
+
+
+
+
+
 
 
 

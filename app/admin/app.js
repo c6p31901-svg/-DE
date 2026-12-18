@@ -842,7 +842,7 @@ function updateStats() {
     bags.filter(b => b.status === "未回収").length;
 
   $("#stat-today").textContent =
-    reports.filter(r => r.date.startsWith("2026/10/12")).length;
+    reports.filter(r => Boolean(r.dbPostId) && getExportDateKey(r.postedAt) === getExportDateKey(new Date())).length;
 
   $("#nav-report-count").textContent =
     reports.filter(r => r.status === "未対応").length;
