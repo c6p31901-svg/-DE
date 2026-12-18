@@ -175,10 +175,61 @@
     <section id="cleaning-view" class="view hidden">
       <div class="page-intro"><div><h2>清掃計画</h2><p>投稿状況を参考に、確認・清掃を優先する区域を整理します。</p></div></div>
       <div class="notice info"><strong>計画案について</strong><span>下記はデモ用の仮データです。実際の清掃区域は、職員の現地確認と安全判断を経て決定してください。</span></div>
+
+      <!-- 清掃計画用：時系列スライダー＆マップ -->
+      <section class="panel map-panel" style="margin-bottom:20px;">
+        <div class="panel-heading">
+          <div>
+            <h3>時系列マップ（清掃計画シミュレーション）</h3>
+            <p>スライダーを動かして、期間ごとの海岸区域内の投稿・推奨清掃ゾーンの推移を確認できます。</p>
+          </div>
+          <span id="cleaning-time-label" style="font-weight:700;color:var(--teal);background:var(--teal-light);padding:4px 12px;border-radius:999px;font-size:13px;">全期間</span>
+        </div>
+
+        <div class="post-map-shell">
+          <div id="cleaning-map" class="post-map" role="application" aria-label="清掃計画用 時系列マップ"></div>
+          <div class="map-legend post-map-legend">
+            <span><i class="legend-dot yellow-dot"></i>ごみ量：中</span>
+            <span><i class="legend-dot red-dot"></i>ごみ量：多</span>
+            <span><i class="legend-dot purple-dot"></i>危険物注意区域</span>
+            <span><i class="legend-dot green-dot"></i>GeoJSON地点</span>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;padding:14px 18px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong style="font-size:14px;color:var(--navy);">時系列フィルター</strong>
+              <button type="button" id="cleaning-play-btn" class="outline" style="padding:4px 12px;font-size:12px;">▶ 再生</button>
+            </div>
+            <span id="cleaning-count-label" style="font-size:13px;color:var(--muted);">表示: 0 / 0件</span>
+          </div>
+
+          <input
+            type="range"
+            id="cleaning-time-slider"
+            min="0"
+            max="4"
+            step="1"
+            value="4"
+            style="width:100%;accent-color:var(--teal);cursor:pointer;"
+          >
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;">
+            <span>24h以内</span>
+            <span>3日以内</span>
+            <span>7日以内</span>
+            <span>14日以内</span>
+            <span>全期間</span>
+          </div>
+        </div>
+
+        <p id="cleaning-map-status" class="demo-note">「清掃計画」タブを開くと地図が表示されます。</p>
+      </section>
+
       <div class="plan-grid">
-        <article class="plan-card"><span class="priority-pill high">優先度 高</span><h3>藤沢・海岸西側（仮）</h3><p>危険物の疑いがある投稿を確認。まず現地の安全を確認。</p><div class="plan-meta">関連投稿：2件　/　推奨：職員確認</div><button class="outline" data-goto="danger">危険物を確認</button></article>
-        <article class="plan-card"><span class="priority-pill medium">優先度 中</span><h3>茅ヶ崎・中央付近（仮）</h3><p>漂着ごみの投稿が複数。回収状況を確認して清掃を検討。</p><div class="plan-meta">関連投稿：3件　/　推奨：状況確認</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
-        <article class="plan-card"><span class="priority-pill low">優先度 低</span><h3>平塚・東側（仮）</h3><p>現時点では緊急性の低い投稿。次回巡回時に確認。</p><div class="plan-meta">関連投稿：1件　/　推奨：次回巡回</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
+        <article class="plan-card"><span class="priority-pill high">優先度 高</span><h3>藤沢・海岸西側（仮）</h3><p>危険物の疑いがある投稿を確認。まず現地の安全を確認。</p><div class="plan-meta">関連投稿：2件 / 推奨：職員確認</div><button class="outline" data-goto="danger">危険物を確認</button></article>
+        <article class="plan-card"><span class="priority-pill medium">優先度 中</span><h3>茅ヶ崎・中央付近（仮）</h3><p>漂着ごみの投稿が複数。回収状況を確認して清掃を検討。</p><div class="plan-meta">関連投稿：3件 / 推奨：状況確認</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
+        <article class="plan-card"><span class="priority-pill low">優先度 低</span><h3>平塚・東側（仮）</h3><p>現時点では緊急性の低い投稿。次回巡回時に確認。</p><div class="plan-meta">関連投稿：1件 / 推奨：次回巡回</div><button class="outline" data-goto="reports">関連投稿を見る</button></article>
       </div>
     </section>
   </main>
