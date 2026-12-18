@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>#priority-list{display:none!important}</style>
-  <script type="module" crossorigin src="/assets/app/admin/kannri_index-CtNepGjJ.js"></script>
+  <script type="module" crossorigin src="/assets/app/admin/kannri_index-C0j9dS41.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-TqYZgMnY.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-CmljR29i.js">
@@ -230,6 +230,14 @@
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
             <div style="display:flex;align-items:center;gap:10px;">
               <strong style="font-size:14px;color:var(--navy);">時系列フィルター</strong>
+              <select id="cleaning-time-range" style="padding:5px 9px;border:1px solid var(--line);border-radius:6px;font-size:12px;background:#fff;color:var(--navy);">
+                <option value="all">全期間</option>
+                <option value="14">過去14日</option>
+                <option value="7">過去7日</option>
+                <option value="3">過去3日</option>
+                <option value="1">過去1日</option>
+                <option value="0.5">過去12時間</option>
+              </select>
               <button type="button" id="cleaning-play-btn" class="outline" style="padding:4px 12px;font-size:12px;">▶ 再生</button>
             </div>
             <span id="cleaning-count-label" style="font-size:13px;color:var(--muted);">表示: 0 / 0件</span>

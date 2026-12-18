@@ -1,4 +1,4 @@
-﻿import { auth, dataConnect, functions } from "./firebase.js";
+import { auth, dataConnect, functions } from "./firebase.js";
 import { httpsCallable } from "firebase/functions";
 
 import {
@@ -2493,6 +2493,7 @@ let cleaningMarkersLayer = null;
 let cleaningPlayTimer = null;
 let cleaningTimelineMin = null;
 let cleaningTimelineMax = null;
+let cleaningTimelineBaseMin = null;
 let cleaningTimelineInitialized = false;
 
 function toCleaningTimestamp(value) {
@@ -2544,11 +2545,27 @@ function refreshCleaningTimelineBounds() {
     .map(post => toCleaningTimestamp(post.postedAt))
     .filter(time => time !== null);
 
-  cleaningTimelineMin = timestamps.length
-    ? Math.min(...timestamps)
-    : now;
+  const uncollectedTimestamps = reports
+    .filter(post =>
+      post.collectionStatus !== "回収済み" &&
+      toCleaningTimestamp(post.collectedAtRaw) === null
+    )
+    .map(post => toCleaningTimestamp(post.postedAt))
+    .filter(time => time !== null);
+
+  cleaningTimelineBaseMin = uncollectedTimestamps.length
+    ? Math.min(...uncollectedTimestamps)
+    : (timestamps.length ? Math.min(...timestamps) : now);
 
   cleaningTimelineMax = now;
+
+  const rangeSelect = document.getElementById("cleaning-time-range");
+  const range = rangeSelect ? rangeSelect.value : "all";
+  const days = Number(range);
+
+  cleaningTimelineMin = range === "all"
+    ? cleaningTimelineBaseMin
+    : now - days * 24 * 60 * 60 * 1000;
 
   const previous = Number(slider.value);
   const selected = cleaningTimelineInitialized && Number.isFinite(previous)
@@ -2564,9 +2581,10 @@ function refreshCleaningTimelineBounds() {
   const endLabel = document.getElementById("cleaning-time-end-label");
 
   if (startLabel) {
-    startLabel.textContent = timestamps.length
-      ? formatCleaningTimelineTime(cleaningTimelineMin)
-      : "有効な投稿なし";
+    startLabel.textContent =
+      range === "all" && uncollectedTimestamps.length === 0
+        ? "未回収投稿なし"
+        : formatCleaningTimelineTime(cleaningTimelineMin);
   }
 
   if (endLabel) {
@@ -2774,6 +2792,19 @@ function initCleaningMap() {
     });
   }
 
+  const rangeSelect = document.getElementById("cleaning-time-range");
+  if (rangeSelect && slider) {
+    rangeSelect.addEventListener("change", () => {
+      if (cleaningPlayTimer) {
+        clearInterval(cleaningPlayTimer);
+        cleaningPlayTimer = null;
+        if (playBtn) playBtn.textContent = "▶ 再生";
+      }
+
+      refreshCleaningTimelineBounds();
+      renderCleaningMap();
+    });
+  }
   if (playBtn && slider) {
     playBtn.addEventListener("click", () => {
       if (cleaningPlayTimer) {
