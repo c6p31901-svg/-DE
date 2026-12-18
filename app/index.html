@@ -149,8 +149,7 @@
         aria-label="ごみ置き場マーカーを表示"
         aria-pressed="false"
         title="ごみ置き場マーカーを表示"
-        class="absolute right-6 z-20 px-3 h-12 rounded-xl bg-slate-900/95 border border-emerald-500/70 text-white shadow-xl flex items-center justify-center gap-2 hover:bg-slate-700 transition"
-        style="bottom: 160px;">
+        class="absolute right-6 z-20 px-3 h-12 rounded-xl bg-slate-900/95 border border-emerald-500/70 text-white shadow-xl flex items-center justify-center gap-2 hover:bg-slate-700 transition">
         <i class="fa-solid fa-trash-can text-emerald-400 text-lg"></i>
         <span class="text-xs font-bold">ごみ置き場</span>
     </button>
@@ -268,7 +267,7 @@
             <button id="nav-notice-btn" class="drawer-item">お知らせ</button>
             <button id="nav-trash-btn" class="drawer-item">ごみ一覧</button>
             <button id="nav-notify-btn" class="drawer-item">通知</button>
-                    <button id="nav-garbage-bag-btn" class="drawer-item">ごみ袋設置報告</button>
+            <button id="nav-garbage-bag-btn" class="drawer-item">ごみ袋設置報告</button>
         </nav>
     </aside>
 
@@ -322,14 +321,14 @@
         </div>
 
         <div id="notification-detail-view" class="hidden p-4 max-w-2xl mx-auto w-full">
-<article class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
-    <div class="flex justify-start px-5 pt-2">
-        <button id="notification-detail-back"
-            class="text-white flex items-center gap-2">
-            <i class="fa-solid fa-chevron-left"></i>
-            通知一覧に戻る
-        </button>
-    </div>
+            <article class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+                <div class="flex justify-start px-5 pt-2">
+                    <button id="notification-detail-back"
+                        class="text-white flex items-center gap-2">
+                        <i class="fa-solid fa-chevron-left"></i>
+                        通知一覧に戻る
+                    </button>
+                </div>
                 <div id="notification-detail-photo"
                     class="bg-slate-900 min-h-40 flex items-center justify-center">
                 </div>
@@ -371,6 +370,22 @@
             { id: 'east', name: '東側エリア', center: [35.3168, 139.4010], radius: 600 }
         ];
 
+        // 🏫 文教大学 湘南キャンパス（四角形エリア：南西〜北東）
+        const bunkyoRectZone = {
+            id: 'bunkyo',
+            name: '文教大学 湘南キャンパス',
+            bounds: [
+                [35.3679, 139.4108], // 南西の角
+                [35.3717, 139.4161]  // 北東の角
+            ]
+        };
+
+        // 座標が四角形の中にあるか判定する関数
+        function isPointInRect(lat, lng, bounds) {
+            const [[south, west], [north, east]] = bounds;
+            return lat >= south && lat <= north && lng >= west && lng <= east;
+        }
+
         // 🔷 外部GeoJSONデータ保存用変数
         let loadedCoastalZones = null;
 
@@ -398,7 +413,7 @@
             { latitude: 35.31650, longitude: 139.39850, postedAt: new Date(Date.now() - 1200000).toISOString(), comment: '危険物：注射器・ガラス片あり', collectionStatus: '未回収', user: { displayName: 'パトロール隊' } }
         ];
 
-        // 🌊 海岸エリア内判定（Polygon / MultiPolygon / LineString / allowedZones 対応）
+        // 🌊 海岸エリア内判定（Polygon / MultiPolygon / LineString / allowedZones / 文教大学四角形 対応）
         function isPostInCoastalArea(post) {
             const lat = Number(post.latitude);
             const lng = Number(post.longitude);
@@ -414,6 +429,11 @@
                 if (turf.distance(pt, zoneCenter, { units: 'meters' }) <= zone.radius) {
                     return true;
                 }
+            }
+
+            // 1.5 文教大学 湘南キャンパス（四角形）内かチェック
+            if (isPointInRect(lat, lng, bunkyoRectZone.bounds)) {
+                return true;
             }
 
             // 2. coastal_zones.geojson のエリア内かチェック
@@ -515,7 +535,7 @@
             latestRawPosts = Array.isArray(rawPosts) ? rawPosts : [];
             setupTimeSliderControls();
 
-            // 海岸エリア内の投稿のみを抽出して表示対象にする
+            // 海岸エリア内（＋文教大学内）の投稿のみを抽出して表示対象にする
             const coastalOnlyPosts = latestRawPosts.filter(isPostInCoastalArea);
             const posts = filterPostsByTimeSlider(coastalOnlyPosts);
             if (!map || !heatmapZoneLayerGroup) return;
@@ -524,7 +544,7 @@
             hazardLayerGroup.clearLayers();
             postMarkerLayerGroup.clearLayers();
 
-            // 未回収かつ海岸エリア内の投稿
+            // 未回収かつ対象エリア内の投稿
             const activePosts = posts.filter(p => p.collectionStatus !== '回収済み');
 
             // 1️⃣ 投稿座標を約200m四方のエリアキーに高速グルーピング
@@ -605,7 +625,7 @@
                 }).bindPopup(createPostPopupElement(post, true)).addTo(postMarkerLayerGroup);
             });
 
-            // 4️⃣ 通常のゴミ投稿マーカー（海岸エリア内・未回収のみ）
+            // 4️⃣ 通常のゴミ投稿マーカー（対象エリア内・未回収のみ）
             const normalGarbageIcon = L.divIcon({
                 className: 'garbage-post-icon',
                 html: `
@@ -745,7 +765,7 @@
             const listEl = document.getElementById('trash-list');
             if (!listEl) return;
 
-            // 海岸エリア内 かつ 未回収投稿だけを表示する
+            // 対象エリア内 かつ 未回収投稿だけを表示する
             const uncollectedPosts = posts.filter(
                 post => isPostInCoastalArea(post) && post.collectionStatus !== '回収済み'
             );
@@ -856,6 +876,19 @@
             // ごみ置き場専用レイヤー（初期状態は非表示）
             trashPlaceLayerGroup = L.layerGroup();
 
+            // 🏫 文教大学 湘南キャンパスの四角い枠を表示
+            L.rectangle(bunkyoRectZone.bounds, {
+                color: '#06b6d4',
+                fillColor: '#0891b2',
+                fillOpacity: 0.25,
+                weight: 2
+            }).bindPopup(`
+                <div class="p-1 text-slate-900">
+                    <strong class="text-sm font-bold">${escapeHtml(bunkyoRectZone.name)}</strong><br>
+                    <span class="text-xs text-slate-600">対象エリア（四角形）</span>
+                </div>
+            `).addTo(map);
+
             // 🔷 coastal_zones.geojson?v=2 の読み込み完了後にDB同期を実行
             fetch('./coastal_zones.geojson?v=2')
                 .then(response => {
@@ -964,6 +997,10 @@
                             detectedZoneName = zone.name;
                             break;
                         }
+                    }
+
+                    if (!detectedZoneName && isPointInRect(lat, lng, bunkyoRectZone.bounds)) {
+                        detectedZoneName = bunkyoRectZone.name;
                     }
 
                     if (!detectedZoneName && loadedCoastalZones && loadedCoastalZones.features) {
@@ -1156,10 +1193,10 @@
             photoArea.replaceChildren();
 
             if (
-    photoUrl &&
-    (/^https:\/\//i.test(photoUrl) ||
-     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
-) {
+                photoUrl &&
+                (/^https:\/\//i.test(photoUrl) ||
+                 /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+            ) {
                 const image = document.createElement('img');
                 image.src = photoUrl;
                 image.alt = '回収されたごみの写真';
@@ -1211,10 +1248,10 @@
                 const photoUrl = post?.photoUrl;
 
                 if (
-    photoUrl &&
-    (/^https:\/\//i.test(photoUrl) ||
-     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
-) {
+                    photoUrl &&
+                    (/^https:\/\//i.test(photoUrl) ||
+                     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+                ) {
                     const image = document.createElement('img');
                     image.src = photoUrl;
                     image.alt = 'ごみの写真';
@@ -1400,10 +1437,3 @@
     </script>
 </body>
 </html>
-
-
-
-
-
-
-
