@@ -595,6 +595,7 @@ function initPostMap() {
       );
 
       renderAdminPostMap();
+      if (cleaningMap) renderCleaningMap();
     })
     .catch(error => {
       console.error(
@@ -1237,6 +1238,10 @@ function navigate(view) {
 
   if (view === "dashboard" && postMap) {
     setTimeout(() => postMap.invalidateSize(), 80);
+  }
+
+  if (view === "cleaning") {
+    setTimeout(() => initCleaningMap(), 80);
   }
 
   window.scrollTo({
@@ -2379,6 +2384,7 @@ async function loadRealReports(showMessage = true) {
 
     refresh();
     renderAdminPostMap();
+    if (cleaningMap) renderCleaningMap();
 
     if (showMessage) {
       showToast(`実際の投稿を ${posts.length} 件読み込みました`);
@@ -2396,4 +2402,208 @@ async function loadRealReports(showMessage = true) {
       showToast("投稿データを読み込めませんでした。");
     }
   }
+}
+
+/* ===== 清掃計画タブ用：時系列スライダー＆マップ ===== */
+let cleaningMap = null;
+let cleaningZonesLayer = null;
+let cleaningDangerLayer = null;
+let cleaningMarkersLayer = null;
+let cleaningPlayTimer = null;
+
+const CLEANING_TIME_STEPS = [
+  { label: "24h以内", hours: 24 },
+  { label: "3日以内", hours: 72 },
+  { label: "7日以内", hours: 168 },
+  { label: "14日以内", hours: 336 },
+  { label: "全期間", hours: null }
+];
+
+function renderCleaningMap() {
+  if (!cleaningMap || !cleaningZonesLayer || !cleaningDangerLayer || !cleaningMarkersLayer) return;
+
+  cleaningZonesLayer.clearLayers();
+  cleaningDangerLayer.clearLayers();
+  cleaningMarkersLayer.clearLayers();
+
+  const slider = document.getElementById("cleaning-time-slider");
+  const labelEl = document.getElementById("cleaning-time-label");
+  const countEl = document.getElementById("cleaning-count-label");
+  const statusEl = document.getElementById("cleaning-map-status");
+
+  const stepIdx = slider ? Number(slider.value) : 4;
+  const step = CLEANING_TIME_STEPS[stepIdx] || CLEANING_TIME_STEPS[4];
+  if (labelEl) labelEl.textContent = step.label;
+
+  if (!loadedCoastalZones) {
+    if (statusEl) statusEl.textContent = "海岸区域データを読み込んでいます...";
+    return;
+  }
+
+  const baseList = reports.filter(post => {
+    const lat = Number(post.latitude);
+    const lng = Number(post.longitude);
+    const status = post.collectionStatus || post.status;
+    return (
+      Number.isFinite(lat) && Number.isFinite(lng) &&
+      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
+      status !== "回収済み" &&
+      isPointInCoastalZones(lat, lng)
+    );
+  });
+
+  const filtered = step.hours === null
+    ? baseList
+    : baseList.filter(post => {
+        const t = new Date(post.postedAt || post.date).getTime();
+        if (Number.isNaN(t)) return false;
+        return (Date.now() - t) <= step.hours * 3600 * 1000;
+      });
+
+  if (countEl) countEl.textContent = `表示: ${filtered.length} / ${baseList.length}件`;
+
+  // 約200m単位で集計
+  const clusters = new Map();
+  const CELL_LAT = 0.0018;
+  const CELL_LNG = 0.0022;
+
+  filtered.forEach(post => {
+    const lat = Number(post.latitude);
+    const lng = Number(post.longitude);
+    const key = `${Math.floor(lng / CELL_LNG)}_${Math.floor(lat / CELL_LAT)}`;
+    if (!clusters.has(key)) clusters.set(key, { count: 0, sumLat: 0, sumLng: 0 });
+    const c = clusters.get(key);
+    c.count++; c.sumLat += lat; c.sumLng += lng;
+  });
+
+  let areaIndex = 1;
+  clusters.forEach(c => {
+    const isHigh = c.count >= 3;
+    L.circle([c.sumLat / c.count, c.sumLng / c.count], {
+      radius: 160,
+      color: isHigh ? "#dc2626" : "#eab308",
+      fillColor: isHigh ? "#ef4444" : "#facc15",
+      fillOpacity: isHigh ? 0.60 : 0.55,
+      weight: 2
+    }).bindPopup(
+      `<strong>推奨清掃ゾーン #${areaIndex++}</strong><br>未回収ごみ：${c.count}件`
+    ).addTo(cleaningZonesLayer);
+  });
+
+  const dangerIcon = L.divIcon({
+    className: "",
+    html: `<div style="width:36px;height:36px;background:#ef4444;color:white;border:2px solid white;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);font-size:18px;">⚠️</div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18]
+  });
+
+  const normalIcon = L.divIcon({
+    className: "",
+    html: `<div style="width:34px;height:34px;background:#ffffff;border:3px solid #f97316;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:18px;">🗑️</div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    popupAnchor: [0, -17]
+  });
+
+  filtered.forEach(post => {
+    const lat = Number(post.latitude);
+    const lng = Number(post.longitude);
+    const isHazard = isHazardousAdminPost(post);
+
+    if (isHazard) {
+      L.circle([lat, lng], {
+        radius: 85, color: "#9333ea", fillColor: "#a855f7", fillOpacity: 0.65, weight: 2
+      }).addTo(cleaningDangerLayer);
+
+      L.marker([lat, lng], { icon: dangerIcon, zIndexOffset: 1000 })
+        .bindPopup(createAdminPostPopup(post, true))
+        .addTo(cleaningMarkersLayer);
+    } else {
+      L.marker([lat, lng], { icon: normalIcon })
+        .bindPopup(createAdminPostPopup(post, false))
+        .addTo(cleaningMarkersLayer);
+    }
+  });
+
+  if (statusEl) {
+    statusEl.textContent =
+      `表示中（${step.label}）：海岸区域・未回収投稿 ${filtered.length}件・清掃推奨エリア ${clusters.size}か所`;
+  }
+}
+
+function initCleaningMap() {
+  const mapEl = document.getElementById("cleaning-map");
+  if (!mapEl || !window.L) return;
+
+  if (cleaningMap) {
+    cleaningMap.invalidateSize();
+    renderCleaningMap();
+    return;
+  }
+
+  cleaningMap = L.map("cleaning-map", { zoomControl: false }).setView([35.3168, 139.3985], 14);
+  L.control.zoom({ position: "bottomright" }).addTo(cleaningMap);
+  L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {
+    minZoom: 10, maxZoom: 20, maxNativeZoom: 18, attribution: "地理院タイル"
+  }).addTo(cleaningMap);
+
+  cleaningZonesLayer = L.layerGroup().addTo(cleaningMap);
+  cleaningDangerLayer = L.layerGroup().addTo(cleaningMap);
+  cleaningMarkersLayer = L.layerGroup().addTo(cleaningMap);
+
+  if (loadedCoastalZones) {
+    L.geoJSON(loadedCoastalZones, {
+      style: () => ({ color: "#0891b2", weight: 1, fillColor: "#06b6d4", fillOpacity: 0.25 })
+    }).addTo(cleaningMap);
+    renderCleaningMap();
+  } else {
+    fetch("./coastal_zones.geojson?v=2")
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data && data.type === "FeatureCollection" && Array.isArray(data.features)) {
+          loadedCoastalZones = data;
+          L.geoJSON(data, {
+            style: () => ({ color: "#0891b2", weight: 1, fillColor: "#06b6d4", fillOpacity: 0.25 })
+          }).addTo(cleaningMap);
+        }
+        renderCleaningMap();
+      })
+      .catch(() => renderCleaningMap());
+  }
+
+  const slider = document.getElementById("cleaning-time-slider");
+  if (slider) slider.addEventListener("input", renderCleaningMap);
+
+  const playBtn = document.getElementById("cleaning-play-btn");
+  if (playBtn) {
+    playBtn.addEventListener("click", () => {
+      if (cleaningPlayTimer) {
+        clearInterval(cleaningPlayTimer);
+        cleaningPlayTimer = null;
+        playBtn.textContent = "▶ 再生";
+        return;
+      }
+      if (Number(slider.value) >= 4) slider.value = "0";
+      renderCleaningMap();
+      playBtn.textContent = "⏸ 停止";
+      cleaningPlayTimer = setInterval(() => {
+        const next = Number(slider.value) + 1;
+        if (next > 4) {
+          clearInterval(cleaningPlayTimer);
+          cleaningPlayTimer = null;
+          playBtn.textContent = "▶ 再生";
+          return;
+        }
+        slider.value = String(next);
+        renderCleaningMap();
+      }, 1200);
+    });
+  }
+
+  setTimeout(() => {
+    if (cleaningMap) {
+      cleaningMap.invalidateSize();
+      renderCleaningMap();
+    }
+  }, 250);
 }
