@@ -2363,6 +2363,7 @@ async function loadRealReports(showMessage = true) {
           collectorName: p.collector?.displayName || (isCollected ? "管理者" : ""),
 
           collectedAt: formatDate(p.collectedAt),
+          collectedAtRaw: p.collectedAt,
           postedAt: p.postedAt,
 
           danger: Boolean(p.hazardous),
@@ -2381,6 +2382,7 @@ async function loadRealReports(showMessage = true) {
     );
 
     reportDataState = "ready";
+    refreshCleaningTimelineBounds();
 
     refresh();
     renderAdminPostMap();
@@ -2410,17 +2412,94 @@ let cleaningZonesLayer = null;
 let cleaningDangerLayer = null;
 let cleaningMarkersLayer = null;
 let cleaningPlayTimer = null;
+let cleaningTimelineMin = null;
+let cleaningTimelineMax = null;
+let cleaningTimelineInitialized = false;
 
-const CLEANING_TIME_STEPS = [
-  { label: "24h以内", hours: 24 },
-  { label: "3日以内", hours: 72 },
-  { label: "7日以内", hours: 168 },
-  { label: "14日以内", hours: 336 },
-  { label: "全期間", hours: null }
-];
+function toCleaningTimestamp(value) {
+  if (value === null || value === undefined || value === "") return null;
+
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isFinite(time) ? time : null;
+  }
+
+  if (typeof value.toDate === "function") {
+    const date = value.toDate();
+    const time = date instanceof Date ? date.getTime() : NaN;
+    return Number.isFinite(time) ? time : null;
+  }
+
+  if (typeof value === "object" && value.seconds !== undefined) {
+    const time = Number(value.seconds) * 1000 +
+      Number(value.nanoseconds || 0) / 1000000;
+    return Number.isFinite(time) ? time : null;
+  }
+
+  if (typeof value === "number") {
+    const time = value < 100000000000 ? value * 1000 : value;
+    return Number.isFinite(time) ? time : null;
+  }
+
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? time : null;
+}
+
+function formatCleaningTimelineTime(value) {
+  return new Date(value).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function refreshCleaningTimelineBounds() {
+  const slider = document.getElementById("cleaning-time-slider");
+  if (!slider) return;
+
+  const now = Date.now();
+  const timestamps = reports
+    .map(post => toCleaningTimestamp(post.postedAt))
+    .filter(time => time !== null);
+
+  cleaningTimelineMin = timestamps.length
+    ? Math.min(...timestamps)
+    : now;
+
+  cleaningTimelineMax = now;
+
+  const previous = Number(slider.value);
+  const selected = cleaningTimelineInitialized && Number.isFinite(previous)
+    ? Math.min(cleaningTimelineMax, Math.max(cleaningTimelineMin, previous))
+    : cleaningTimelineMax;
+
+  slider.min = String(cleaningTimelineMin);
+  slider.max = String(cleaningTimelineMax);
+  slider.step = "1";
+  slider.value = String(selected);
+
+  const startLabel = document.getElementById("cleaning-time-start-label");
+  const endLabel = document.getElementById("cleaning-time-end-label");
+
+  if (startLabel) {
+    startLabel.textContent = timestamps.length
+      ? formatCleaningTimelineTime(cleaningTimelineMin)
+      : "有効な投稿なし";
+  }
+
+  if (endLabel) {
+    endLabel.textContent = formatCleaningTimelineTime(cleaningTimelineMax);
+  }
+
+  cleaningTimelineInitialized = true;
+}
 
 function renderCleaningMap() {
-  if (!cleaningMap || !cleaningZonesLayer || !cleaningDangerLayer || !cleaningMarkersLayer) return;
+  if (!cleaningMap || !cleaningZonesLayer ||
+      !cleaningDangerLayer || !cleaningMarkersLayer) return;
 
   cleaningZonesLayer.clearLayers();
   cleaningDangerLayer.clearLayers();
@@ -2431,38 +2510,52 @@ function renderCleaningMap() {
   const countEl = document.getElementById("cleaning-count-label");
   const statusEl = document.getElementById("cleaning-map-status");
 
-  const stepIdx = slider ? Number(slider.value) : 4;
-  const step = CLEANING_TIME_STEPS[stepIdx] || CLEANING_TIME_STEPS[4];
-  if (labelEl) labelEl.textContent = step.label;
+  if (!cleaningTimelineInitialized) {
+    refreshCleaningTimelineBounds();
+  }
+
+  const selectedTime = slider
+    ? Number(slider.value)
+    : Date.now();
+
+  if (labelEl) {
+    labelEl.textContent = Number.isFinite(selectedTime)
+      ? formatCleaningTimelineTime(selectedTime)
+      : "時刻を取得できません";
+  }
 
   if (!loadedCoastalZones) {
     if (statusEl) statusEl.textContent = "海岸区域データを読み込んでいます...";
     return;
   }
 
-  const baseList = reports.filter(post => {
+  const filtered = reports.filter(post => {
     const lat = Number(post.latitude);
     const lng = Number(post.longitude);
-    const status = post.collectionStatus || post.status;
-    return (
-      Number.isFinite(lat) && Number.isFinite(lng) &&
-      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
-      status !== "回収済み" &&
-      isPointInCoastalZones(lat, lng)
-    );
+    const postedAt = toCleaningTimestamp(post.postedAt);
+    const collectedAt = toCleaningTimestamp(post.collectedAtRaw);
+
+    if (
+      !Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180 ||
+      postedAt === null ||
+      postedAt > selectedTime
+    ) {
+      return false;
+    }
+
+    if (collectedAt !== null && selectedTime >= collectedAt) {
+      return false;
+    }
+
+    return isPointInCoastalZones(lat, lng);
   });
 
-  const filtered = step.hours === null
-    ? baseList
-    : baseList.filter(post => {
-        const t = new Date(post.postedAt || post.date).getTime();
-        if (Number.isNaN(t)) return false;
-        return (Date.now() - t) <= step.hours * 3600 * 1000;
-      });
+  if (countEl) {
+    countEl.textContent = `選択時点の未回収投稿: ${filtered.length}件`;
+  }
 
-  if (countEl) countEl.textContent = `表示: ${filtered.length} / ${baseList.length}件`;
-
-  // 約200m単位で集計
+  // 約200m単位で清掃推奨エリアを集計
   const clusters = new Map();
   const CELL_LAT = 0.0018;
   const CELL_LNG = 0.0022;
@@ -2471,22 +2564,33 @@ function renderCleaningMap() {
     const lat = Number(post.latitude);
     const lng = Number(post.longitude);
     const key = `${Math.floor(lng / CELL_LNG)}_${Math.floor(lat / CELL_LAT)}`;
-    if (!clusters.has(key)) clusters.set(key, { count: 0, sumLat: 0, sumLng: 0 });
-    const c = clusters.get(key);
-    c.count++; c.sumLat += lat; c.sumLng += lng;
+
+    if (!clusters.has(key)) {
+      clusters.set(key, { count: 0, sumLat: 0, sumLng: 0 });
+    }
+
+    const cluster = clusters.get(key);
+    cluster.count++;
+    cluster.sumLat += lat;
+    cluster.sumLng += lng;
   });
 
   let areaIndex = 1;
-  clusters.forEach(c => {
-    const isHigh = c.count >= 3;
-    L.circle([c.sumLat / c.count, c.sumLng / c.count], {
-      radius: 160,
-      color: isHigh ? "#dc2626" : "#eab308",
-      fillColor: isHigh ? "#ef4444" : "#facc15",
-      fillOpacity: isHigh ? 0.60 : 0.55,
-      weight: 2
-    }).bindPopup(
-      `<strong>推奨清掃ゾーン #${areaIndex++}</strong><br>未回収ごみ：${c.count}件`
+
+  clusters.forEach(cluster => {
+    const isHigh = cluster.count >= 3;
+
+    L.circle(
+      [cluster.sumLat / cluster.count, cluster.sumLng / cluster.count],
+      {
+        radius: 160,
+        color: isHigh ? "#dc2626" : "#eab308",
+        fillColor: isHigh ? "#ef4444" : "#facc15",
+        fillOpacity: isHigh ? 0.60 : 0.55,
+        weight: 2
+      }
+    ).bindPopup(
+      `<strong>推奨清掃ゾーン #${areaIndex++}</strong><br>未回収ごみ：${cluster.count}件`
     ).addTo(cleaningZonesLayer);
   });
 
@@ -2512,10 +2616,17 @@ function renderCleaningMap() {
 
     if (isHazard) {
       L.circle([lat, lng], {
-        radius: 85, color: "#9333ea", fillColor: "#a855f7", fillOpacity: 0.65, weight: 2
+        radius: 85,
+        color: "#9333ea",
+        fillColor: "#a855f7",
+        fillOpacity: 0.65,
+        weight: 2
       }).addTo(cleaningDangerLayer);
 
-      L.marker([lat, lng], { icon: dangerIcon, zIndexOffset: 1000 })
+      L.marker([lat, lng], {
+        icon: dangerIcon,
+        zIndexOffset: 1000
+      })
         .bindPopup(createAdminPostPopup(post, true))
         .addTo(cleaningMarkersLayer);
     } else {
@@ -2527,10 +2638,9 @@ function renderCleaningMap() {
 
   if (statusEl) {
     statusEl.textContent =
-      `表示中（${step.label}）：海岸区域・未回収投稿 ${filtered.length}件・清掃推奨エリア ${clusters.size}か所`;
+      `表示中（${formatCleaningTimelineTime(selectedTime)}）：海岸区域・未回収投稿 ${filtered.length}件・清掃推奨エリア ${clusters.size}か所`;
   }
 }
-
 function initCleaningMap() {
   const mapEl = document.getElementById("cleaning-map");
   if (!mapEl || !window.L) return;
@@ -2572,10 +2682,20 @@ function initCleaningMap() {
   }
 
   const slider = document.getElementById("cleaning-time-slider");
-  if (slider) slider.addEventListener("input", renderCleaningMap);
-
   const playBtn = document.getElementById("cleaning-play-btn");
-  if (playBtn) {
+
+  if (slider) {
+    slider.addEventListener("input", () => {
+      if (cleaningPlayTimer) {
+        clearInterval(cleaningPlayTimer);
+        cleaningPlayTimer = null;
+        if (playBtn) playBtn.textContent = "▶ 再生";
+      }
+      renderCleaningMap();
+    });
+  }
+
+  if (playBtn && slider) {
     playBtn.addEventListener("click", () => {
       if (cleaningPlayTimer) {
         clearInterval(cleaningPlayTimer);
@@ -2583,23 +2703,38 @@ function initCleaningMap() {
         playBtn.textContent = "▶ 再生";
         return;
       }
-      if (Number(slider.value) >= 4) slider.value = "0";
+
+      const min = Number(slider.min);
+      const max = Number(slider.max);
+      const span = max - min;
+
+      if (!Number.isFinite(span) || span <= 0) {
+        renderCleaningMap();
+        return;
+      }
+
+      if (Number(slider.value) >= max) {
+        slider.value = String(min);
+      }
+
       renderCleaningMap();
       playBtn.textContent = "⏸ 停止";
+
+      const increment = Math.max(1, Math.ceil(span / 100));
+
       cleaningPlayTimer = setInterval(() => {
-        const next = Number(slider.value) + 1;
-        if (next > 4) {
+        const next = Math.min(max, Number(slider.value) + increment);
+        slider.value = String(next);
+        renderCleaningMap();
+
+        if (next >= max) {
           clearInterval(cleaningPlayTimer);
           cleaningPlayTimer = null;
           playBtn.textContent = "▶ 再生";
-          return;
         }
-        slider.value = String(next);
-        renderCleaningMap();
-      }, 1200);
+      }, 500);
     });
   }
-
   setTimeout(() => {
     if (cleaningMap) {
       cleaningMap.invalidateSize();
