@@ -1,0 +1,61 @@
+query AdminListAnnouncements
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  announcements {
+    announcementId
+    creator {
+      userId
+      displayName
+    }
+    title
+    body
+    announcementType
+    publishedAt
+    publishedUntil
+  }
+}
+
+mutation CreateAnnouncement(
+  $creatorId: UUID!
+  $title: String!
+  $body: String!
+  $announcementType: String!
+  $publishedUntil: Timestamp
+)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  announcement_insert(
+    data: {
+      creator: { userId: $creatorId }
+      title: $title
+      body: $body
+      announcementType: $announcementType
+      publishedAt_expr: "request.time"
+      publishedUntil: $publishedUntil
+    }
+  )
+}
+
+mutation UpdateAnnouncement(
+  $announcementId: UUID!
+  $title: String!
+  $body: String!
+  $announcementType: String!
+  $publishedUntil: Timestamp
+)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  announcement_update(
+    key: { announcementId: $announcementId }
+    data: {
+      title: $title
+      body: $body
+      announcementType: $announcementType
+      publishedUntil: $publishedUntil
+    }
+  )
+}
+
+mutation DeleteAnnouncement($announcementId: UUID!)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  announcement_delete(
+    key: { announcementId: $announcementId }
+  )
+}

@@ -1,0 +1,156 @@
+
+# ==========================================
+# ユーザー
+# ==========================================
+
+type User @table(name: "users", key: ["userId"]) {
+  userId: UUID! @default(expr: "uuidV4()") @col(name: "user_id")
+  lineUserId: String @col(name: "line_user_id")
+  displayName: String @col(name: "display_name")
+  userType: String @col(name: "user_type")
+  registeredAt: Timestamp! @default(expr: "request.time") @col(name: "registered_at")
+  firebaseUid: String @col(name: "firebase_uid") @unique(indexName: "users_firebase_uid_unique")
+}
+
+
+# ==========================================
+# ゴミカテゴリ
+# ==========================================
+
+type GarbageCategory @table(name: "garbage_categories", key: ["categoryId"]) {
+  categoryId: UUID! @default(expr: "uuidV4()") @col(name: "category_id")
+  categoryName: String! @col(name: "category_name")
+  description: String
+}
+
+
+# ==========================================
+# ゴミ投稿・回収状況
+# 回収状況はこのテーブルで一元管理
+# ==========================================
+
+type GarbagePost @table(name: "garbage_posts", key: ["postId"]) {
+  postId: UUID! @default(expr: "uuidV4()") @col(name: "post_id")
+
+  user: User!
+  category: GarbageCategory @ref(fields: "categoryId")
+  categoryId: UUID @col(name: "category_id")
+
+  photoUrl: String @col(name: "photo_url")
+  latitude: Float!
+  longitude: Float!
+  comment: String
+
+  postedAt: Timestamp! @default(expr: "request.time") @col(name: "posted_at")
+
+  garbageSize: String @col(name: "garbage_size")
+  hazardous: Boolean
+  aiResult: String @col(name: "ai_result")
+
+  # AI判定詳細・集計情報
+  aiDetails: String @col(name: "ai_details")
+  aiDetectedCount: Int @col(name: "ai_detected_count")
+  aiHazardousCount: Int @col(name: "ai_hazardous_count")
+  aiStatus: String @col(name: "ai_status")
+  aiAnalyzedAt: Timestamp @col(name: "ai_analyzed_at")
+  aiImagePath: String @col(name: "ai_image_path")
+  aiModelVersion: String @col(name: "ai_model_version")
+
+  # 回収情報
+  collector: User @ref(fields: "collectorId")
+  collectorId: UUID @col(name: "collector_id")
+  collectedAt: Timestamp @col(name: "collected_at")
+  collectionStatus: String! @col(name: "collection_status")
+  note: String
+}
+
+
+# ==========================================
+# ゴミ置き場
+# ==========================================
+
+type GarbagePlace @table(name: "garbage_places", key: ["garbagePlaceId"]) {
+  garbagePlaceId: UUID! @default(expr: "uuidV4()") @col(name: "garbage_place_id")
+  placer: User! @ref(fields: "placerId")
+  placerId: UUID! @col(name: "placer_id")
+
+  collectionStatus: String! @col(name: "collection_status")
+  placeAt: Timestamp! @col(name: "place_at")
+
+  photoUrl: String! @col(name: "photo_url")
+  note: String
+  placeName: String @col(name: "place_name")
+
+  # 実際に撮影・設置した場所のGPS
+  latitude: Float
+  longitude: Float
+
+  # GeoJSONに登録された指定地点の座標
+  designatedLatitude: Float! @col(name: "designated_latitude")
+  designatedLongitude: Float! @col(name: "designated_longitude")
+
+  address: String
+}
+
+
+# ==========================================
+# GPS活動記録
+# ==========================================
+
+type GpsActivityRecord @table(name: "gps_activity_records", key: ["activityRecordId"]) {
+  activityRecordId: UUID! @default(expr: "uuidV4()") @col(name: "activity_record_id")
+  user: User!
+
+  latitude: Float!
+  longitude: Float!
+
+  recordedAt: Timestamp! @default(expr: "request.time") @col(name: "recorded_at")
+}
+
+
+# ==========================================
+# 通知
+# ==========================================
+
+type Notification @table(name: "notifications", key: ["notificationId"]) {
+  notificationId: UUID! @default(expr: "uuidV4()") @col(name: "notification_id")
+  user: User!
+
+  post: GarbagePost
+
+  notificationContent: String @col(name: "notification_content")
+  notifiedAt: Timestamp! @default(expr: "request.time") @col(name: "notified_at")
+}
+
+
+# ==========================================
+# ボランティア依頼
+# ==========================================
+
+type VolunteerRequest @table(name: "volunteer_requests", key: ["requestId"]) {
+  requestId: UUID! @default(expr: "uuidV4()") @col(name: "request_id")
+
+  requester: User!
+  targetUser: User!
+
+  requestContent: String @col(name: "request_content")
+  requestedAt: Timestamp! @default(expr: "request.time") @col(name: "requested_at")
+  status: String
+}
+
+
+# ==========================================
+# お知らせ
+# ==========================================
+
+type Announcement @table(name: "announcements", key: ["announcementId"]) {
+  announcementId: UUID! @default(expr: "uuidV4()") @col(name: "announcement_id")
+  creator: User!
+
+  title: String
+  body: String
+
+  announcementType: String @col(name: "announcement_type")
+  publishedAt: Timestamp @col(name: "published_at")
+  publishedUntil: Timestamp @col(name: "published_until")
+}

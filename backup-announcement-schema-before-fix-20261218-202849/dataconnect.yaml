@@ -1,0 +1,17 @@
+
+specVersion: "v1"
+serviceId: "beach-cleanup-server"
+location: "asia-northeast1"
+
+schemas:
+  - source: "./schema"
+    datasource:
+      postgresql:
+        database: "fdcdb"
+        cloudSql:
+          instanceId: "beach-cleanup-server-fdc"
+          schemaValidation: "COMPATIBLE"
+
+connectorDirs:
+  - "./example"
+  - "./announcements"

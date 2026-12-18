@@ -14,7 +14,7 @@ If a user is not using a supported framework, they can use the generated SDK dir
 Here's an example of how to use it with the first 5 operations:
 
 ```js
-import { createUser, createGarbageCategory, createGarbagePost, deleteGarbagePost, markGarbagePostCollected, markGarbagePostUncollected, markGarbagePostCollectedByUser, createGarbagePlace, listUsers, listGarbageCategories } from '@dataconnect/generated';
+import { createUser, createGarbageCategory, createGarbagePost, deleteGarbagePost, markGarbagePostCollected, markGarbagePostUncollected, markGarbagePostCollectedByUser, createGarbagePlace, deleteGarbagePlace, markGarbagePlaceCollected } from '@dataconnect/generated';
 
 
 // Operation CreateUser:  For variables, look at type CreateUserVars in ../index.d.ts
@@ -41,11 +41,11 @@ const { data } = await MarkGarbagePostCollectedByUser(dataConnect, markGarbagePo
 // Operation CreateGarbagePlace:  For variables, look at type CreateGarbagePlaceVars in ../index.d.ts
 const { data } = await CreateGarbagePlace(dataConnect, createGarbagePlaceVars);
 
-// Operation ListUsers: 
-const { data } = await ListUsers(dataConnect);
+// Operation DeleteGarbagePlace:  For variables, look at type DeleteGarbagePlaceVars in ../index.d.ts
+const { data } = await DeleteGarbagePlace(dataConnect, deleteGarbagePlaceVars);
 
-// Operation ListGarbageCategories: 
-const { data } = await ListGarbageCategories(dataConnect);
+// Operation MarkGarbagePlaceCollected:  For variables, look at type MarkGarbagePlaceCollectedVars in ../index.d.ts
+const { data } = await MarkGarbagePlaceCollected(dataConnect, markGarbagePlaceCollectedVars);
 
 
 ```

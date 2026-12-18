@@ -1,0 +1,7 @@
+connectorId: announcements
+generate:
+  javascriptSdk:
+    outputDir: "../../src/dataconnect-announcements"
+    package: "@dataconnect/announcements-generated"
+    react: false
+    angular: false

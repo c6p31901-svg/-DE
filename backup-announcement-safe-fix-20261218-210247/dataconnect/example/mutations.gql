@@ -1,0 +1,296 @@
+# ==========================================
+# ユーザー登録
+# 一般ユーザーとして固定登録
+# ==========================================
+
+
+mutation CreateUser(
+  $lineUserId: String!
+  $displayName: String
+  $firebaseUid: String!
+) @auth(expr: "auth.uid == vars.firebaseUid") {
+  user_insert(
+    data: {
+      lineUserId: $lineUserId
+      displayName: $displayName
+      firebaseUid: $firebaseUid
+      userType: "volunteer"
+    }
+  )
+}
+
+
+
+# ==========================================
+# ゴミカテゴリ登録
+# ==========================================
+
+mutation CreateGarbageCategory(
+  $categoryName: String!
+  $description: String
+) @auth(level: PUBLIC) {
+  garbageCategory_insert(
+    data: {
+      categoryName: $categoryName
+      description: $description
+    }
+  )
+}
+
+
+# ==========================================
+# ゴミ投稿
+# 回収状況は投稿テーブルで管理
+# ==========================================
+
+
+
+mutation CreateGarbagePost(
+  $userId: UUID!
+  $photoUrl: String
+  $latitude: Float!
+  $longitude: Float!
+  $comment: String
+  $garbageSize: String
+  $hazardous: Boolean
+  $aiResult: String
+) @auth(level: USER) @transaction {
+  query @redact {
+    user(key: { userId: $userId })
+      @check(
+        expr: "this != null",
+        message: "ユーザーが見つかりません"
+      ) {
+      firebaseUid @check(
+        expr: "this == auth.uid",
+        message: "自分のユーザー情報からのみ投稿できます"
+      )
+    }
+  }
+
+  garbagePost_insert(
+    data: {
+      user: { userId: $userId }
+      photoUrl: $photoUrl
+      latitude: $latitude
+      longitude: $longitude
+      comment: $comment
+      garbageSize: $garbageSize
+      hazardous: $hazardous
+      aiResult: $aiResult
+      collectionStatus: "未回収"
+    }
+  )
+}
+
+
+
+
+# ==========================================
+# ゴミ投稿削除
+# 指定された2人の管理者のみ実行可能
+# ==========================================
+
+mutation DeleteGarbagePost(
+  $postId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+
+  notification_deleteMany(
+    where: {
+      post: {
+        postId: { eq: $postId }
+      }
+    }
+  )
+
+  garbagePost_delete(
+    key: {
+      postId: $postId
+    }
+  )
+}
+
+
+# ==========================================
+# 投稿を回収済みに変更
+# 管理者のDBユーザー紐付けは不要
+# ==========================================
+
+mutation MarkGarbagePostCollected(
+  $postId: UUID!
+  $collectorId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+
+  targetPost: query @redact {
+    garbagePost(key: { postId: $postId }) @check(
+      expr: "this.collectionStatus == '未回収'",
+      message: "この投稿は既に回収済みか、存在しません"
+    ) {
+      collectionStatus
+      user {
+        userId
+      }
+    }
+  }
+
+  garbagePost_update(
+    key: { postId: $postId }
+    data: {
+      collectionStatus: "回収済み"
+      collectedAt_expr: "request.time"
+      collector: { userId: $collectorId }
+    }
+  )
+
+  notification_insert(
+    data: {
+      userUserId_expr: "response.targetPost.garbagePost.user.userId"
+      post: { postId: $postId }
+      notificationContent: "あなたが投稿したごみが回収されました。"
+    }
+  )
+}
+
+
+# ==========================================
+# 投稿を未回収に戻す
+# ==========================================
+
+mutation MarkGarbagePostUncollected(
+  $postId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+
+  garbagePost_update(
+    key: {
+      postId: $postId
+    }
+    data: {
+      collectionStatus: "未回収"
+      collectedAt: null
+      collector: null
+    }
+  )
+}
+
+
+# ==========================================
+# 投稿を回収済みに変更（一般ログイン利用者用）
+# Firebase UIDから回収者をサーバー側で特定
+# ==========================================
+
+mutation MarkGarbagePostCollectedByUser(
+  $postId: UUID!
+) @auth(level: USER) @transaction {
+
+  currentUser: query
+    @check(
+      expr: "response.currentUser.users.size() > 0",
+      message: "ログインユーザーのDB登録情報が見つかりません"
+    )
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+    }) {
+      userId
+    }
+  }
+
+  targetPost: query @redact {
+    garbagePost(key: { postId: $postId }) @check(
+      expr: "this.collectionStatus == '未回収'",
+      message: "この投稿は既に回収済みか、存在しません"
+    ) {
+      collectionStatus
+      user {
+        userId
+      }
+    }
+  }
+
+  garbagePost_update(
+    key: { postId: $postId }
+    data: {
+      collectionStatus: "回収済み"
+      collectedAt_expr: "request.time"
+      collectorId_expr: "response.currentUser.users[0].userId"
+    }
+  )
+
+  notification_insert(
+    data: {
+      userUserId_expr: "response.targetPost.garbagePost.user.userId"
+      post: { postId: $postId }
+      notificationContent: "あなたが投稿したごみが回収されました。"
+    }
+  )
+}
+
+
+# ==========================================
+# ごみ袋設置報告
+# ログインユーザー本人のDBユーザーIDをサーバー側で取得
+# ==========================================
+
+mutation CreateGarbagePlace(
+  $photoUrl: String!
+  $latitude: Float!
+  $longitude: Float!
+  $placeName: String!
+  $designatedLatitude: Float!
+  $designatedLongitude: Float!
+  $note: String
+) @auth(level: USER) @transaction {
+  currentUser: query
+    @check(
+      expr: "response.currentUser.users.size() > 0"
+      message: "ログインユーザーのDB登録情報が見つかりません"
+    )
+    @redact {
+    users(where: {firebaseUid: {eq_expr: "auth.uid"}}) {
+      userId
+    }
+  }
+
+  garbagePlace_insert(data: {
+    placerId_expr: "response.currentUser.users[0].userId"
+    collectionStatus: "未回収"
+    placeAt_expr: "request.time"
+    photoUrl: $photoUrl
+    latitude: $latitude
+    longitude: $longitude
+    placeName: $placeName
+    designatedLatitude: $designatedLatitude
+    designatedLongitude: $designatedLongitude
+    note: $note
+  })
+}
+# ==========================================
+# ごみ設置場所の管理操作
+# ==========================================
+
+mutation DeleteGarbagePlace($garbagePlaceId: UUID!)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePlace_delete(
+    key: { garbagePlaceId: $garbagePlaceId }
+  )
+}
+
+mutation MarkGarbagePlaceCollected($garbagePlaceId: UUID!)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePlace_update(
+    key: { garbagePlaceId: $garbagePlaceId }
+    data: {
+      collectionStatus: "回収済み"
+    }
+  )
+}
+
+mutation MarkGarbagePlaceUncollected($garbagePlaceId: UUID!)
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePlace_update(
+    key: { garbagePlaceId: $garbagePlaceId }
+    data: {
+      collectionStatus: "未回収"
+    }
+  )
+}

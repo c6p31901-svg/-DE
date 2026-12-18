@@ -16,6 +16,20 @@ export interface Announcement_Key {
   __typename?: 'Announcement_Key';
 }
 
+export interface CreateAnnouncementData {
+  announcement_insert: Announcement_Key;
+}
+
+export interface CreateAnnouncementVariables {
+  title: string;
+  body: string;
+  announcementType: string;
+  publishFrom?: TimestampString | null;
+  publishedUntil?: TimestampString | null;
+  sourcePostId?: UUIDString | null;
+  sourcePhotoUrl?: string | null;
+}
+
 export interface CreateGarbageCategoryData {
   garbageCategory_insert: GarbageCategory_Key;
 }
@@ -62,6 +76,22 @@ export interface CreateUserVariables {
   lineUserId: string;
   displayName?: string | null;
   firebaseUid: string;
+}
+
+export interface DeleteAnnouncementData {
+  announcement_delete?: Announcement_Key | null;
+}
+
+export interface DeleteAnnouncementVariables {
+  announcementId: UUIDString;
+}
+
+export interface DeleteGarbagePlaceData {
+  garbagePlace_delete?: GarbagePlace_Key | null;
+}
+
+export interface DeleteGarbagePlaceVariables {
+  garbagePlaceId: UUIDString;
 }
 
 export interface DeleteGarbagePostData {
@@ -119,6 +149,9 @@ export interface ListAnnouncementsData {
     announcementType?: string | null;
     publishedAt?: TimestampString | null;
     publishedUntil?: TimestampString | null;
+    publishFrom?: TimestampString | null;
+    sourcePhotoUrl?: string | null;
+    sourcePostId?: UUIDString | null;
   } & Announcement_Key)[];
 }
 
@@ -276,6 +309,22 @@ export interface ListVolunteerRequestsData {
   } & VolunteerRequest_Key)[];
 }
 
+export interface MarkGarbagePlaceCollectedData {
+  garbagePlace_update?: GarbagePlace_Key | null;
+}
+
+export interface MarkGarbagePlaceCollectedVariables {
+  garbagePlaceId: UUIDString;
+}
+
+export interface MarkGarbagePlaceUncollectedData {
+  garbagePlace_update?: GarbagePlace_Key | null;
+}
+
+export interface MarkGarbagePlaceUncollectedVariables {
+  garbagePlaceId: UUIDString;
+}
+
 export interface MarkGarbagePostCollectedByUserData {
   garbagePost_update?: GarbagePost_Key | null;
   notification_insert: Notification_Key;
@@ -306,6 +355,21 @@ export interface MarkGarbagePostUncollectedVariables {
 export interface Notification_Key {
   notificationId: UUIDString;
   __typename?: 'Notification_Key';
+}
+
+export interface UpdateAnnouncementData {
+  announcement_update?: Announcement_Key | null;
+}
+
+export interface UpdateAnnouncementVariables {
+  announcementId: UUIDString;
+  title: string;
+  body: string;
+  announcementType: string;
+  publishFrom?: TimestampString | null;
+  publishedUntil?: TimestampString | null;
+  sourcePostId?: UUIDString | null;
+  sourcePhotoUrl?: string | null;
 }
 
 export interface User_Key {
@@ -413,6 +477,78 @@ export const createGarbagePlaceRef: CreateGarbagePlaceRef;
 
 export function createGarbagePlace(vars: CreateGarbagePlaceVariables): MutationPromise<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
 export function createGarbagePlace(dc: DataConnect, vars: CreateGarbagePlaceVariables): MutationPromise<CreateGarbagePlaceData, CreateGarbagePlaceVariables>;
+
+interface DeleteGarbagePlaceRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteGarbagePlaceVariables): MutationRef<DeleteGarbagePlaceData, DeleteGarbagePlaceVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteGarbagePlaceVariables): MutationRef<DeleteGarbagePlaceData, DeleteGarbagePlaceVariables>;
+  operationName: string;
+}
+export const deleteGarbagePlaceRef: DeleteGarbagePlaceRef;
+
+export function deleteGarbagePlace(vars: DeleteGarbagePlaceVariables): MutationPromise<DeleteGarbagePlaceData, DeleteGarbagePlaceVariables>;
+export function deleteGarbagePlace(dc: DataConnect, vars: DeleteGarbagePlaceVariables): MutationPromise<DeleteGarbagePlaceData, DeleteGarbagePlaceVariables>;
+
+interface MarkGarbagePlaceCollectedRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePlaceCollectedVariables): MutationRef<MarkGarbagePlaceCollectedData, MarkGarbagePlaceCollectedVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkGarbagePlaceCollectedVariables): MutationRef<MarkGarbagePlaceCollectedData, MarkGarbagePlaceCollectedVariables>;
+  operationName: string;
+}
+export const markGarbagePlaceCollectedRef: MarkGarbagePlaceCollectedRef;
+
+export function markGarbagePlaceCollected(vars: MarkGarbagePlaceCollectedVariables): MutationPromise<MarkGarbagePlaceCollectedData, MarkGarbagePlaceCollectedVariables>;
+export function markGarbagePlaceCollected(dc: DataConnect, vars: MarkGarbagePlaceCollectedVariables): MutationPromise<MarkGarbagePlaceCollectedData, MarkGarbagePlaceCollectedVariables>;
+
+interface MarkGarbagePlaceUncollectedRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: MarkGarbagePlaceUncollectedVariables): MutationRef<MarkGarbagePlaceUncollectedData, MarkGarbagePlaceUncollectedVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: MarkGarbagePlaceUncollectedVariables): MutationRef<MarkGarbagePlaceUncollectedData, MarkGarbagePlaceUncollectedVariables>;
+  operationName: string;
+}
+export const markGarbagePlaceUncollectedRef: MarkGarbagePlaceUncollectedRef;
+
+export function markGarbagePlaceUncollected(vars: MarkGarbagePlaceUncollectedVariables): MutationPromise<MarkGarbagePlaceUncollectedData, MarkGarbagePlaceUncollectedVariables>;
+export function markGarbagePlaceUncollected(dc: DataConnect, vars: MarkGarbagePlaceUncollectedVariables): MutationPromise<MarkGarbagePlaceUncollectedData, MarkGarbagePlaceUncollectedVariables>;
+
+interface CreateAnnouncementRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: CreateAnnouncementVariables): MutationRef<CreateAnnouncementData, CreateAnnouncementVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: CreateAnnouncementVariables): MutationRef<CreateAnnouncementData, CreateAnnouncementVariables>;
+  operationName: string;
+}
+export const createAnnouncementRef: CreateAnnouncementRef;
+
+export function createAnnouncement(vars: CreateAnnouncementVariables): MutationPromise<CreateAnnouncementData, CreateAnnouncementVariables>;
+export function createAnnouncement(dc: DataConnect, vars: CreateAnnouncementVariables): MutationPromise<CreateAnnouncementData, CreateAnnouncementVariables>;
+
+interface UpdateAnnouncementRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: UpdateAnnouncementVariables): MutationRef<UpdateAnnouncementData, UpdateAnnouncementVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: UpdateAnnouncementVariables): MutationRef<UpdateAnnouncementData, UpdateAnnouncementVariables>;
+  operationName: string;
+}
+export const updateAnnouncementRef: UpdateAnnouncementRef;
+
+export function updateAnnouncement(vars: UpdateAnnouncementVariables): MutationPromise<UpdateAnnouncementData, UpdateAnnouncementVariables>;
+export function updateAnnouncement(dc: DataConnect, vars: UpdateAnnouncementVariables): MutationPromise<UpdateAnnouncementData, UpdateAnnouncementVariables>;
+
+interface DeleteAnnouncementRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteAnnouncementVariables): MutationRef<DeleteAnnouncementData, DeleteAnnouncementVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteAnnouncementVariables): MutationRef<DeleteAnnouncementData, DeleteAnnouncementVariables>;
+  operationName: string;
+}
+export const deleteAnnouncementRef: DeleteAnnouncementRef;
+
+export function deleteAnnouncement(vars: DeleteAnnouncementVariables): MutationPromise<DeleteAnnouncementData, DeleteAnnouncementVariables>;
+export function deleteAnnouncement(dc: DataConnect, vars: DeleteAnnouncementVariables): MutationPromise<DeleteAnnouncementData, DeleteAnnouncementVariables>;
 
 interface ListUsersRef {
   /* Allow users to create refs without passing in DataConnect */

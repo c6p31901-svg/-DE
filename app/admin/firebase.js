@@ -9,6 +9,9 @@ import {
   connectorConfig
 } from "../../src/dataconnect-generated/esm/index.esm.js";
 import {
+  connectorConfig as announcementsConnectorConfig
+} from "../../src/dataconnect-announcements/esm/index.esm.js";
+import {
   initializeAppCheck,
   ReCaptchaEnterpriseProvider,
   getToken
@@ -23,7 +26,7 @@ const firebaseConfig = {
   appId: "1:415491442995:web:f354f5aceb67c4c5a75646"
 };
 
-// Firebaseを初期化
+// Firebase郢ｧ雋槭・隴帶ｺｷ蝟ｧ
 export const firebaseApp = getApps().length
   ? getApp()
   : initializeApp(firebaseConfig);
@@ -54,7 +57,13 @@ export const dataConnect = getDataConnect(
   connectorConfig
 );
 
-// エミュレーターを明示的に指定した場合だけ接続
+// 縺顔衍繧峨○蟆ら畑Data Connect
+export const announcementsDataConnect = getDataConnect(
+  firebaseApp,
+  announcementsConnectorConfig
+);
+
+// 郢ｧ・ｨ郢晄ｺ佩礼ｹ晢ｽｬ郢晢ｽｼ郢ｧ・ｿ郢晢ｽｼ郢ｧ蜻医・驕会ｽｺ騾ｧ繝ｻ竊楢ｬ悶・・ｮ螢ｹ・邵ｺ貅ｷ・ｰ・ｴ陷ｷ蛹ｻ笆｡邵ｺ隨ｬ逎・け繝ｻ
 if (import.meta.env.VITE_USE_DATACONNECT_EMULATOR === "true") {
   connectDataConnectEmulator(
     dataConnect,
@@ -62,9 +71,15 @@ if (import.meta.env.VITE_USE_DATACONNECT_EMULATOR === "true") {
     9399
   );
 
-  console.log("Data Connect: ローカルエミュレーターに接続");
+  connectDataConnectEmulator(
+    announcementsDataConnect,
+    "127.0.0.1",
+    9399
+  );
+
+  console.log("Data Connect: emulator connected");
 } else {
-  console.log("Data Connect: Firebase本番環境に接続");
+  console.log("Data Connect: Firebase connected");
 }
 
 import { getFunctions } from "firebase/functions";
@@ -74,11 +89,11 @@ export const functions = getFunctions(
   "asia-northeast1"
 );
 
-// App Checkの動作確認
+// App Check邵ｺ・ｮ陷咲ｩゑｽｽ諛・ｽ｢・ｺ髫ｱ繝ｻ
 getToken(appCheck, true)
   .then(() => {
-    console.log("App Check 認証成功");
+    console.log("App Check 髫ｱ蟠趣ｽｨ・ｼ隰御ｻ咏ｲ･");
   })
   .catch((error) => {
-    console.error("App Check 認証失敗:", error.code, error.message);
+    console.error("App Check 髫ｱ蟠趣ｽｨ・ｼ陞滂ｽｱ隰ｨ繝ｻ", error.code, error.message);
   });

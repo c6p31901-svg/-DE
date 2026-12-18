@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
@@ -162,7 +162,7 @@
           <h3>お知らせを作成</h3>
           <form id="notice-form">
             <label>タイトル<input id="notice-title" required maxlength="80" placeholder="例：高波に注意してください"></label>
-            <label>カテゴリ<select id="notice-category"><option>安全情報</option><option>ボランティア募集</option><option>清掃活動</option><option>その他</option></select></label>
+            <label>カテゴリ<select id="notice-category"><option>気象・海象情報</option><option>ボランティア募集</option><option>危険物情報</option><option>その他</option></select></label>
             <label>本文<textarea id="notice-body" required rows="5" maxlength="500" placeholder="お知らせ内容を入力してください"></textarea></label>
             <button class="primary" type="submit">お知らせを追加</button>
           </form>
@@ -237,5 +237,6 @@
   </dialog>
   <div id="toast" class="toast" role="status"></div>
   <script type="module" src="app.js"></script>
+  <script type="module" src="announcements.js"></script>
 </body>
 </html>

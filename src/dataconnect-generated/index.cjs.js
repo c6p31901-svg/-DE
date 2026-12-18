@@ -125,6 +125,90 @@ exports.createGarbagePlace = function createGarbagePlace(dcOrVars, vars) {
 }
 ;
 
+const deleteGarbagePlaceRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteGarbagePlace', inputVars);
+}
+deleteGarbagePlaceRef.operationName = 'DeleteGarbagePlace';
+exports.deleteGarbagePlaceRef = deleteGarbagePlaceRef;
+
+exports.deleteGarbagePlace = function deleteGarbagePlace(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteGarbagePlaceRef(dcInstance, inputVars));
+}
+;
+
+const markGarbagePlaceCollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePlaceCollected', inputVars);
+}
+markGarbagePlaceCollectedRef.operationName = 'MarkGarbagePlaceCollected';
+exports.markGarbagePlaceCollectedRef = markGarbagePlaceCollectedRef;
+
+exports.markGarbagePlaceCollected = function markGarbagePlaceCollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePlaceCollectedRef(dcInstance, inputVars));
+}
+;
+
+const markGarbagePlaceUncollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePlaceUncollected', inputVars);
+}
+markGarbagePlaceUncollectedRef.operationName = 'MarkGarbagePlaceUncollected';
+exports.markGarbagePlaceUncollectedRef = markGarbagePlaceUncollectedRef;
+
+exports.markGarbagePlaceUncollected = function markGarbagePlaceUncollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePlaceUncollectedRef(dcInstance, inputVars));
+}
+;
+
+const createAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateAnnouncement', inputVars);
+}
+createAnnouncementRef.operationName = 'CreateAnnouncement';
+exports.createAnnouncementRef = createAnnouncementRef;
+
+exports.createAnnouncement = function createAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createAnnouncementRef(dcInstance, inputVars));
+}
+;
+
+const updateAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateAnnouncement', inputVars);
+}
+updateAnnouncementRef.operationName = 'UpdateAnnouncement';
+exports.updateAnnouncementRef = updateAnnouncementRef;
+
+exports.updateAnnouncement = function updateAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateAnnouncementRef(dcInstance, inputVars));
+}
+;
+
+const deleteAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteAnnouncement', inputVars);
+}
+deleteAnnouncementRef.operationName = 'DeleteAnnouncement';
+exports.deleteAnnouncementRef = deleteAnnouncementRef;
+
+exports.deleteAnnouncement = function deleteAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteAnnouncementRef(dcInstance, inputVars));
+}
+;
+
 const listUsersRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();

@@ -153,4 +153,10 @@ type Announcement @table(name: "announcements", key: ["announcementId"]) {
   announcementType: String @col(name: "announcement_type")
   publishedAt: Timestamp @col(name: "published_at")
   publishedUntil: Timestamp @col(name: "published_until")
+
+  publishFrom: Timestamp @col(name: "publish_from")
+  sourcePhotoUrl: String @col(name: "source_photo_url")
+  sourcePostId: UUID @col(name: "source_post_id")
+  isPublished: Boolean @col(name: "is_published")
+  externalUrl: String @col(name: "external_url")
 }

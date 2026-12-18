@@ -131,7 +131,10 @@ query ListAnnouncements @auth(level: PUBLIC) {
     body
     announcementType
     publishedAt
-    publishedUntil
+    publishedUntil
+    publishFrom
+    sourcePhotoUrl
+    sourcePostId
   }
 }
 

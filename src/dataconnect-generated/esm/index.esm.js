@@ -106,6 +106,78 @@ export function createGarbagePlace(dcOrVars, vars) {
   return executeMutation(createGarbagePlaceRef(dcInstance, inputVars));
 }
 
+export const deleteGarbagePlaceRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteGarbagePlace', inputVars);
+}
+deleteGarbagePlaceRef.operationName = 'DeleteGarbagePlace';
+
+export function deleteGarbagePlace(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteGarbagePlaceRef(dcInstance, inputVars));
+}
+
+export const markGarbagePlaceCollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePlaceCollected', inputVars);
+}
+markGarbagePlaceCollectedRef.operationName = 'MarkGarbagePlaceCollected';
+
+export function markGarbagePlaceCollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePlaceCollectedRef(dcInstance, inputVars));
+}
+
+export const markGarbagePlaceUncollectedRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'MarkGarbagePlaceUncollected', inputVars);
+}
+markGarbagePlaceUncollectedRef.operationName = 'MarkGarbagePlaceUncollected';
+
+export function markGarbagePlaceUncollected(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(markGarbagePlaceUncollectedRef(dcInstance, inputVars));
+}
+
+export const createAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'CreateAnnouncement', inputVars);
+}
+createAnnouncementRef.operationName = 'CreateAnnouncement';
+
+export function createAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(createAnnouncementRef(dcInstance, inputVars));
+}
+
+export const updateAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'UpdateAnnouncement', inputVars);
+}
+updateAnnouncementRef.operationName = 'UpdateAnnouncement';
+
+export function updateAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(updateAnnouncementRef(dcInstance, inputVars));
+}
+
+export const deleteAnnouncementRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteAnnouncement', inputVars);
+}
+deleteAnnouncementRef.operationName = 'DeleteAnnouncement';
+
+export function deleteAnnouncement(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteAnnouncementRef(dcInstance, inputVars));
+}
+
 export const listUsersRef = (dc) => {
   const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
   dcInstance._useGeneratedSdk();
