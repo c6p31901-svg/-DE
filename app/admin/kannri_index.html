@@ -13,7 +13,135 @@
     #priority-list {
       display: none !important;
     }
-  </style>
+      .bag-place-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .bag-place-card {
+      width: 100%;
+      padding: 18px;
+      text-align: left;
+      color: var(--navy, #24364b);
+      background: #fff;
+      border: 1px solid var(--line, #dce3ea);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: box-shadow .2s, transform .2s;
+    }
+
+    .bag-place-card:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,.09);
+      transform: translateY(-2px);
+    }
+
+    .bag-place-card-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .bag-place-card-date {
+      margin-top: 7px;
+      color: var(--muted, #718096);
+      font-size: 12px;
+    }
+
+    .bag-place-card-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 16px;
+      font-size: 12px;
+    }
+
+    .bag-place-count {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .bag-place-uncollected {
+      color: #b45309;
+    }
+
+    .bag-place-collected {
+      color: #15803d;
+    }
+
+    .bag-place-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bag-place-card-open {
+  padding: 8px 12px;
+  color: var(--navy, #24364b);
+  background: #f1f5f9;
+  border: 1px solid var(--line, #dce3ea);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bag-place-card-collect {
+  padding: 8px 12px;
+  color: #fff;
+  background: #237a57;
+  border: 1px solid #237a57;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bag-place-card-collect:disabled {
+  color: #718096;
+  background: #edf1f5;
+  border-color: #dce3ea;
+  cursor: not-allowed;
+}
+.bag-place-card-arrow {
+      margin-top: 14px;
+      text-align: right;
+      color: var(--muted, #718096);
+      font-size: 12px;
+    }
+
+    .bag-detail-panel {
+      padding: 20px;
+    }
+
+    .bag-detail-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .bag-detail-heading h3 {
+      margin: 0;
+    }
+
+    .bag-detail-heading p {
+      margin: 5px 0 0;
+      color: var(--muted, #718096);
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      .bag-place-list {
+        grid-template-columns: 1fr;
+      }
+
+      .bag-detail-heading {
+        align-items: flex-start;
+      }
+    }
+</style>
 </head>
 <body>
   <aside class="sidebar">
@@ -153,23 +281,37 @@
       <p>ボランティアによるごみ袋設置報告と回収状況を管理します。</p>
     </div>
   </div>
-  <section class="panel table-panel">
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>報告日時</th>
-            <th>指定置き場</th>
-            <th>写真・報告内容</th>
-            <th>報告者</th>
-            <th>状態</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="bags-table"></tbody>
-      </table>
-    </div>
-  </section>
+  <div id="bags-groups" class="bag-place-list"></div>
+
+  <div id="bags-detail" class="hidden">
+    <section class="panel bag-detail-panel">
+      <div class="bag-detail-heading">
+        <div>
+          <h3 id="bags-detail-title">置き場の詳細</h3>
+          <p id="bags-detail-count"></p>
+        </div>
+        <button type="button" class="outline" data-bags-back>
+          ← 置き場一覧に戻る
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>報告日時</th>
+              <th>指定置き場</th>
+              <th>写真・報告内容</th>
+              <th>報告者</th>
+              <th>状態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bags-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </section>
 <section id="notices-view" class="view hidden">
       <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>

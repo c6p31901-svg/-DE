@@ -780,6 +780,8 @@ const reports = [
 
 let bags = [];
 let bagsLoadState = "loading";
+let selectedBagGroupKey = null;
+let bagsBulkCollecting = false;
 
 let notices = [
   {
@@ -979,6 +981,8 @@ function renderDanger() {
 }
 
 function renderBags() {
+  const groupsEl = $("#bags-groups");
+  const detailEl = $("#bags-detail");
   const tbody = $("#bags-table");
 
   if (!bags.length) {
@@ -988,11 +992,78 @@ function renderBags() {
         ? "ごみ袋報告を読み込めませんでした。"
         : "ごみ袋の設置報告はありません。";
 
-    tbody.innerHTML = `<tr><td colspan="6">${message}</td></tr>`;
+    groupsEl.innerHTML = `<div class="panel">${message}</div>`;
+    detailEl.classList.add("hidden");
+    groupsEl.classList.remove("hidden");
+    selectedBagGroupKey = null;
     return;
   }
 
-  tbody.innerHTML = bags.map(b => `
+  // 指定置き場の座標が同じ投稿をまとめる
+  const grouped = new Map();
+
+  bags.forEach(b => {
+    if (!grouped.has(b.groupKey)) {
+      grouped.set(b.groupKey, []);
+    }
+    grouped.get(b.groupKey).push(b);
+  });
+
+  const selectedGroup = selectedBagGroupKey
+    ? grouped.get(selectedBagGroupKey)
+    : null;
+
+  // 置き場一覧
+  if (!selectedGroup) {
+    selectedBagGroupKey = null;
+    detailEl.classList.add("hidden");
+    groupsEl.classList.remove("hidden");
+
+    groupsEl.innerHTML = Array.from(grouped.entries()).map(([key, items]) => {
+      const latest = items[0];
+      const uncollected = items.filter(b => b.status !== "回収済み").length;
+      const collected = items.length - uncollected;
+
+      return `
+        <article class="bag-place-card">
+          <div class="bag-place-card-main">
+            <div class="bag-place-card-title">${escapeHtml(latest.place)}</div>
+            <div class="bag-place-card-date">最新の報告：${escapeHtml(latest.date)}</div>
+          </div>
+          <div class="bag-place-card-info">
+            <span class="bag-place-count">${items.length}件</span>
+            <span class="bag-place-uncollected">未回収 ${uncollected}件</span>
+            <span class="bag-place-collected">回収済み ${collected}件</span>
+          </div>
+          <div class="bag-place-card-actions">
+            <button type="button"
+              class="bag-place-card-open"
+              data-bag-group="${escapeHtml(key)}">
+              詳細を見る →
+            </button>
+            <button type="button"
+              class="bag-place-card-collect"
+              data-bag-group-collect="${escapeHtml(key)}"
+              ${uncollected === 0 ? "disabled" : ""}>
+              ${uncollected === 0 ? "すべて回収済み" : `未回収 ${uncollected}件をまとめて回収`}
+            </button>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    return;
+  }
+
+  // 選択した置き場の投稿詳細
+  groupsEl.classList.add("hidden");
+  detailEl.classList.remove("hidden");
+
+  $("#bags-detail-title").textContent = selectedGroup[0].place;
+  $("#bags-detail-count").textContent =
+    `${selectedGroup.length}件の設置報告`;
+
+  tbody.innerHTML = selectedGroup.map(b => `
     <tr>
       <td>${escapeHtml(b.date)}</td>
       <td><span class="table-place">${escapeHtml(b.place)}</span></td>
@@ -1019,7 +1090,6 @@ function renderBags() {
     </tr>
   `).join("");
 }
-
 // Data Connectからごみ袋設置報告を取得
 async function loadRealGarbagePlaces(showMessage = false) {
   bagsLoadState = "loading";
@@ -1035,6 +1105,7 @@ async function loadRealGarbagePlaces(showMessage = false) {
 
     bags = places.map(p => ({
       garbagePlaceId: p.garbagePlaceId,
+      groupKey: `${Number(p.designatedLatitude).toFixed(6)},${Number(p.designatedLongitude).toFixed(6)}`,
       date: formatDate(p.placeAt),
       place:
         p.placeName ||
@@ -1106,6 +1177,61 @@ async function changeGarbagePlaceStatus(garbagePlaceId, nextStatus) {
   } catch (error) {
     console.error("[Data Connect] ごみ袋回収状態更新エラー:", error);
     showToast("ごみ袋の回収状態を更新できませんでした。");
+  }
+}
+async function collectGarbagePlaceGroup(groupKey) {
+  if (!currentUser || !ADMIN_UIDS.includes(currentUser.uid)) {
+    showToast("管理者権限がありません。");
+    return;
+  }
+
+  if (bagsBulkCollecting) return;
+
+  const targets = bags.filter(
+    b => b.groupKey === groupKey && b.status !== "回収済み"
+  );
+
+  if (targets.length === 0) {
+    showToast("この置き場に未回収のごみ袋報告はありません。");
+    return;
+  }
+
+  if (!confirm(`この置き場の未回収 ${targets.length}件をまとめて回収済みにしますか？`)) {
+    return;
+  }
+
+  bagsBulkCollecting = true;
+  renderBags();
+
+  let successCount = 0;
+  let failureCount = 0;
+
+  try {
+    for (const item of targets) {
+      try {
+        await markGarbagePlaceCollected(dataConnect, {
+          garbagePlaceId: item.garbagePlaceId
+        });
+        successCount++;
+      } catch (error) {
+        console.error("[Data Connect] ごみ袋一括回収エラー:", item.garbagePlaceId, error);
+        failureCount++;
+      }
+    }
+
+    await loadRealGarbagePlaces(false);
+
+    if (failureCount === 0) {
+      showToast(`${successCount}件のごみ袋報告を回収済みにしました。`);
+    } else {
+      showToast(`${successCount}件を回収済みにしました。${failureCount}件は更新できませんでした。`);
+    }
+  } catch (error) {
+    console.error("[Data Connect] ごみ袋一括回収処理エラー:", error);
+    showToast("ごみ袋の回収状態を更新できませんでした。");
+  } finally {
+    bagsBulkCollecting = false;
+    renderBags();
   }
 }
 function renderNotices() {
@@ -1474,6 +1600,31 @@ document.addEventListener("click", async e => {
       showToast(`投稿 #${r.id} を「${r.status}」に更新しました`);
     }
 
+    return;
+  }
+
+  // ごみ袋置き場の一括回収
+  const bagGroupCollect = e.target.closest("[data-bag-group-collect]");
+  if (bagGroupCollect) {
+    await collectGarbagePlaceGroup(
+      bagGroupCollect.dataset.bagGroupCollect
+    );
+    return;
+  }
+
+  // ごみ袋置き場カードを開く
+  const bagGroup = e.target.closest("[data-bag-group]");
+  if (bagGroup) {
+    selectedBagGroupKey = bagGroup.dataset.bagGroup;
+    renderBags();
+    return;
+  }
+
+  // ごみ袋詳細から置き場一覧へ戻る
+  const bagsBack = e.target.closest("[data-bags-back]");
+  if (bagsBack) {
+    selectedBagGroupKey = null;
+    renderBags();
     return;
   }
 

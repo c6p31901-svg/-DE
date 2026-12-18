@@ -7,8 +7,8 @@
   <!-- 投稿マップで使用するLeafletの地図ライブラリ -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <style>#priority-list{display:none!important}</style>
-  <script type="module" crossorigin src="/assets/app/admin/kannri_index-C0j9dS41.js"></script>
+  <style>#priority-list{display:none!important}.bag-place-list{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;display:grid}.bag-place-card{text-align:left;width:100%;color:var(--navy,#24364b);border:1px solid var(--line,#dce3ea);cursor:pointer;background:#fff;border-radius:12px;padding:18px;transition:box-shadow .2s,transform .2s}.bag-place-card:hover{transform:translateY(-2px);box-shadow:0 4px 16px #00000017}.bag-place-card-title{overflow-wrap:anywhere;font-size:16px;font-weight:700;line-height:1.5}.bag-place-card-date{color:var(--muted,#718096);margin-top:7px;font-size:12px}.bag-place-card-info{flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;font-size:12px;display:flex}.bag-place-count{font-size:20px;font-weight:700}.bag-place-uncollected{color:#b45309}.bag-place-collected{color:#15803d}.bag-place-card-actions{flex-wrap:wrap;gap:8px;margin-top:14px;display:flex}.bag-place-card-open{color:var(--navy,#24364b);border:1px solid var(--line,#dce3ea);cursor:pointer;background:#f1f5f9;border-radius:7px;padding:8px 12px}.bag-place-card-collect{color:#fff;cursor:pointer;background:#237a57;border:1px solid #237a57;border-radius:7px;padding:8px 12px}.bag-place-card-collect:disabled{color:#718096;cursor:not-allowed;background:#edf1f5;border-color:#dce3ea}.bag-place-card-arrow{text-align:right;color:var(--muted,#718096);margin-top:14px;font-size:12px}.bag-detail-panel{padding:20px}.bag-detail-heading{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;display:flex}.bag-detail-heading h3{margin:0}.bag-detail-heading p{color:var(--muted,#718096);margin:5px 0 0;font-size:13px}@media (width<=600px){.bag-place-list{grid-template-columns:1fr}.bag-detail-heading{align-items:flex-start}}</style>
+  <script type="module" crossorigin src="/assets/app/admin/kannri_index-DhcMBy6a.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-TqYZgMnY.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-CmljR29i.js">
@@ -154,23 +154,37 @@
       <p>ボランティアによるごみ袋設置報告と回収状況を管理します。</p>
     </div>
   </div>
-  <section class="panel table-panel">
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>報告日時</th>
-            <th>指定置き場</th>
-            <th>写真・報告内容</th>
-            <th>報告者</th>
-            <th>状態</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="bags-table"></tbody>
-      </table>
-    </div>
-  </section>
+  <div id="bags-groups" class="bag-place-list"></div>
+
+  <div id="bags-detail" class="hidden">
+    <section class="panel bag-detail-panel">
+      <div class="bag-detail-heading">
+        <div>
+          <h3 id="bags-detail-title">置き場の詳細</h3>
+          <p id="bags-detail-count"></p>
+        </div>
+        <button type="button" class="outline" data-bags-back>
+          ← 置き場一覧に戻る
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>報告日時</th>
+              <th>指定置き場</th>
+              <th>写真・報告内容</th>
+              <th>報告者</th>
+              <th>状態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bags-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </section>
 <section id="notices-view" class="view hidden">
       <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>
@@ -268,6 +282,6 @@
     <form method="dialog"><button class="dialog-close" aria-label="閉じる">×</button></form>
     <div id="detail-content"></div>
   </dialog>
-  <div id="toast" class="toast" role="status"></div>
+  <div id="toast" class="toast" role="status"></div>
 </body>
 </html>
