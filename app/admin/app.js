@@ -195,6 +195,21 @@ function isPointInPolygonCoords(lng, lat, coords) {
 
 // 海岸区域内か判定
 function isPointInCoastalZones(lat, lng) {
+  // Include the Bunkyo campus rectangle before GeoJSON checks.
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  const [[south, west], [north, east]] = bunkyoRectZone.bounds;
+
+  if (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= south &&
+    latitude <= north &&
+    longitude >= west &&
+    longitude <= east
+  ) {
+    return true;
+  }
   if (
     !loadedCoastalZones ||
     !Array.isArray(loadedCoastalZones.features)
