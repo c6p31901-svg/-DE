@@ -1,0 +1,126 @@
+﻿query AdminListAnnouncements
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  announcements(orderBy: { publishedAt: DESC }) {
+    announcementId
+    creator { userId displayName }
+    title
+    body
+    announcementType
+    publishedAt
+    publishFrom
+    publishedUntil
+    isPublished
+    externalUrl
+    sourcePostId
+    sourcePhotoUrl
+  }
+}
+
+query PublicListAnnouncements
+@auth(level: PUBLIC) {
+  announcements(
+    where: { isPublished: { eq: true } }
+    orderBy: { publishedAt: DESC }
+  ) {
+    announcementId
+    title
+    body
+    announcementType
+    publishedAt
+    publishFrom
+    publishedUntil
+    externalUrl
+    sourcePostId
+    sourcePhotoUrl
+  }
+}
+
+mutation CreateAnnouncement(
+  $title: String!
+  $body: String!
+  $announcementType: String!
+  $publishFrom: Timestamp
+  $publishedUntil: Timestamp
+  $isPublished: Boolean!
+  $externalUrl: String
+  $sourcePostId: UUID
+  $sourcePhotoUrl: String
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+  currentAdmin: query
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+      userType: { eq: "admin" }
+    }) {
+      userId
+    }
+  }
+  announcement_insert(data: {
+    creatorUserId_expr: "response.currentAdmin.users[0].userId"
+    title: $title
+    body: $body
+    announcementType: $announcementType
+    publishedAt_expr: "request.time"
+    publishFrom: $publishFrom
+    publishedUntil: $publishedUntil
+    isPublished: $isPublished
+    externalUrl: $externalUrl
+    sourcePostId: $sourcePostId
+    sourcePhotoUrl: $sourcePhotoUrl
+  })
+}
+
+mutation UpdateAnnouncement(
+  $announcementId: UUID!
+  $title: String!
+  $body: String!
+  $announcementType: String!
+  $publishFrom: Timestamp
+  $publishedUntil: Timestamp
+  $isPublished: Boolean!
+  $externalUrl: String
+  $sourcePostId: UUID
+  $sourcePhotoUrl: String
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+  currentAdmin: query
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+      userType: { eq: "admin" }
+    }) {
+      userId
+    }
+  }
+  announcement_update(
+    key: { announcementId: $announcementId }
+    data: {
+      title: $title
+      body: $body
+      announcementType: $announcementType
+      publishFrom: $publishFrom
+      publishedUntil: $publishedUntil
+      isPublished: $isPublished
+      externalUrl: $externalUrl
+      sourcePostId: $sourcePostId
+      sourcePhotoUrl: $sourcePhotoUrl
+    }
+  )
+}
+
+mutation DeleteAnnouncement(
+  $announcementId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+  currentAdmin: query
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+      userType: { eq: "admin" }
+    }) {
+      userId
+    }
+  }
+  announcement_delete(key: { announcementId: $announcementId })
+}

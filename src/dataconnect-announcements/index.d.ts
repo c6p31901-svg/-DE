@@ -21,11 +21,22 @@ export interface AdminListAnnouncementsData {
     body?: string | null;
     announcementType?: string | null;
     publishedAt?: TimestampString | null;
-    publishedUntil?: TimestampString | null;
     publishFrom?: TimestampString | null;
+    publishedUntil?: TimestampString | null;
+    isPublished?: boolean | null;
+    externalUrl?: string | null;
     sourcePostId?: UUIDString | null;
     sourcePhotoUrl?: string | null;
   } & Announcement_Key)[];
+}
+
+export interface AdminListHazardousUncollectedPostsData {
+  garbagePosts: ({
+    postId: UUIDString;
+    photoUrl?: string | null;
+    postedAt: TimestampString;
+    comment?: string | null;
+  } & GarbagePost_Key)[];
 }
 
 export interface Announcement_Key {
@@ -43,6 +54,8 @@ export interface CreateAnnouncementVariables {
   announcementType: string;
   publishFrom?: TimestampString | null;
   publishedUntil?: TimestampString | null;
+  isPublished?: boolean;
+  externalUrl?: string | null;
   sourcePostId?: UUIDString | null;
   sourcePhotoUrl?: string | null;
 }
@@ -80,6 +93,30 @@ export interface Notification_Key {
   __typename?: 'Notification_Key';
 }
 
+export interface PublicListAnnouncementsData {
+  announcements: ({
+    announcementId: UUIDString;
+    title?: string | null;
+    body?: string | null;
+    announcementType?: string | null;
+    publishedAt?: TimestampString | null;
+    publishFrom?: TimestampString | null;
+    publishedUntil?: TimestampString | null;
+    externalUrl?: string | null;
+    sourcePostId?: UUIDString | null;
+    sourcePhotoUrl?: string | null;
+  } & Announcement_Key)[];
+}
+
+export interface SetAnnouncementPublishedData {
+  announcement_update?: Announcement_Key | null;
+}
+
+export interface SetAnnouncementPublishedVariables {
+  announcementId: UUIDString;
+  isPublished: boolean;
+}
+
 export interface UpdateAnnouncementData {
   announcement_update?: Announcement_Key | null;
 }
@@ -91,6 +128,7 @@ export interface UpdateAnnouncementVariables {
   announcementType: string;
   publishFrom?: TimestampString | null;
   publishedUntil?: TimestampString | null;
+  externalUrl?: string | null;
   sourcePostId?: UUIDString | null;
   sourcePhotoUrl?: string | null;
 }
@@ -117,6 +155,18 @@ export const adminListAnnouncementsRef: AdminListAnnouncementsRef;
 export function adminListAnnouncements(options?: ExecuteQueryOptions): QueryPromise<AdminListAnnouncementsData, undefined>;
 export function adminListAnnouncements(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<AdminListAnnouncementsData, undefined>;
 
+interface PublicListAnnouncementsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<PublicListAnnouncementsData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<PublicListAnnouncementsData, undefined>;
+  operationName: string;
+}
+export const publicListAnnouncementsRef: PublicListAnnouncementsRef;
+
+export function publicListAnnouncements(options?: ExecuteQueryOptions): QueryPromise<PublicListAnnouncementsData, undefined>;
+export function publicListAnnouncements(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<PublicListAnnouncementsData, undefined>;
+
 interface CreateAnnouncementRef {
   /* Allow users to create refs without passing in DataConnect */
   (vars: CreateAnnouncementVariables): MutationRef<CreateAnnouncementData, CreateAnnouncementVariables>;
@@ -141,6 +191,18 @@ export const updateAnnouncementRef: UpdateAnnouncementRef;
 export function updateAnnouncement(vars: UpdateAnnouncementVariables): MutationPromise<UpdateAnnouncementData, UpdateAnnouncementVariables>;
 export function updateAnnouncement(dc: DataConnect, vars: UpdateAnnouncementVariables): MutationPromise<UpdateAnnouncementData, UpdateAnnouncementVariables>;
 
+interface SetAnnouncementPublishedRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: SetAnnouncementPublishedVariables): MutationRef<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: SetAnnouncementPublishedVariables): MutationRef<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+  operationName: string;
+}
+export const setAnnouncementPublishedRef: SetAnnouncementPublishedRef;
+
+export function setAnnouncementPublished(vars: SetAnnouncementPublishedVariables): MutationPromise<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+export function setAnnouncementPublished(dc: DataConnect, vars: SetAnnouncementPublishedVariables): MutationPromise<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+
 interface DeleteAnnouncementRef {
   /* Allow users to create refs without passing in DataConnect */
   (vars: DeleteAnnouncementVariables): MutationRef<DeleteAnnouncementData, DeleteAnnouncementVariables>;
@@ -152,4 +214,16 @@ export const deleteAnnouncementRef: DeleteAnnouncementRef;
 
 export function deleteAnnouncement(vars: DeleteAnnouncementVariables): MutationPromise<DeleteAnnouncementData, DeleteAnnouncementVariables>;
 export function deleteAnnouncement(dc: DataConnect, vars: DeleteAnnouncementVariables): MutationPromise<DeleteAnnouncementData, DeleteAnnouncementVariables>;
+
+interface AdminListHazardousUncollectedPostsRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<AdminListHazardousUncollectedPostsData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<AdminListHazardousUncollectedPostsData, undefined>;
+  operationName: string;
+}
+export const adminListHazardousUncollectedPostsRef: AdminListHazardousUncollectedPostsRef;
+
+export function adminListHazardousUncollectedPosts(options?: ExecuteQueryOptions): QueryPromise<AdminListHazardousUncollectedPostsData, undefined>;
+export function adminListHazardousUncollectedPosts(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<AdminListHazardousUncollectedPostsData, undefined>;
 

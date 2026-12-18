@@ -1,24 +1,39 @@
 query AdminListAnnouncements
 @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
-  announcements {
+  announcements(orderBy: { publishedAt: DESC }) {
     announcementId
-    creator {
-      userId
-      displayName
-    }
+    creator { userId displayName }
     title
     body
     announcementType
     publishedAt
-    publishedUntil
     publishFrom
+    publishedUntil
+    isPublished
+    externalUrl
     sourcePostId
     sourcePhotoUrl
   }
 }
 
-# お知らせ作成・編集・削除
-# ==========================================
+query PublicListAnnouncements
+@auth(level: PUBLIC, insecureReason: "Only intentionally published announcements are exposed to the public.") {
+  announcements(
+    where: { isPublished: { eq: true } }
+    orderBy: { publishedAt: DESC }
+  ) {
+    announcementId
+    title
+    body
+    announcementType
+    publishedAt
+    publishFrom
+    publishedUntil
+    externalUrl
+    sourcePostId
+    sourcePhotoUrl
+  }
+}
 
 mutation CreateAnnouncement(
   $title: String!
@@ -26,15 +41,13 @@ mutation CreateAnnouncement(
   $announcementType: String!
   $publishFrom: Timestamp
   $publishedUntil: Timestamp
+  $isPublished: Boolean! = false
+  $externalUrl: String
   $sourcePostId: UUID
   $sourcePhotoUrl: String
 ) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
-
   currentAdmin: query
-    @check(
-      expr: "response.currentAdmin.users.size() > 0",
-      message: "管理者のDB登録情報が見つかりません"
-    )
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
     @redact {
     users(where: {
       firebaseUid: { eq_expr: "auth.uid" }
@@ -43,20 +56,19 @@ mutation CreateAnnouncement(
       userId
     }
   }
-
-  announcement_insert(
-    data: {
-      creatorUserId_expr: "response.currentAdmin.users[0].userId"
-      title: $title
-      body: $body
-      announcementType: $announcementType
-      publishedAt_expr: "request.time"
-      publishFrom: $publishFrom
-      publishedUntil: $publishedUntil
-      sourcePostId: $sourcePostId
-      sourcePhotoUrl: $sourcePhotoUrl
-    }
-  )
+  announcement_insert(data: {
+    creatorUserId_expr: "response.currentAdmin.users[0].userId"
+    title: $title
+    body: $body
+    announcementType: $announcementType
+    publishedAt_expr: "request.time"
+    publishFrom: $publishFrom
+    publishedUntil: $publishedUntil
+    isPublished: $isPublished
+    externalUrl: $externalUrl
+    sourcePostId: $sourcePostId
+    sourcePhotoUrl: $sourcePhotoUrl
+  })
 }
 
 mutation UpdateAnnouncement(
@@ -66,14 +78,12 @@ mutation UpdateAnnouncement(
   $announcementType: String!
   $publishFrom: Timestamp
   $publishedUntil: Timestamp
+  $externalUrl: String
   $sourcePostId: UUID
   $sourcePhotoUrl: String
 ) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
   currentAdmin: query
-    @check(
-      expr: "response.currentAdmin.users.size() > 0",
-      message: "管理者のDB登録情報が見つかりません"
-    )
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
     @redact {
     users(where: {
       firebaseUid: { eq_expr: "auth.uid" }
@@ -90,20 +100,20 @@ mutation UpdateAnnouncement(
       announcementType: $announcementType
       publishFrom: $publishFrom
       publishedUntil: $publishedUntil
+        externalUrl: $externalUrl
       sourcePostId: $sourcePostId
       sourcePhotoUrl: $sourcePhotoUrl
     }
   )
 }
 
-mutation DeleteAnnouncement(
+
+mutation SetAnnouncementPublished(
   $announcementId: UUID!
+  $isPublished: Boolean!
 ) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
   currentAdmin: query
-    @check(
-      expr: "response.currentAdmin.users.size() > 0",
-      message: "管理者のDB登録情報が見つかりません"
-    )
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
     @redact {
     users(where: {
       firebaseUid: { eq_expr: "auth.uid" }
@@ -112,10 +122,40 @@ mutation DeleteAnnouncement(
       userId
     }
   }
-  announcement_delete(
+  announcement_update(
     key: { announcementId: $announcementId }
+    data: { isPublished: $isPublished }
   )
 }
+mutation DeleteAnnouncement(
+  $announcementId: UUID!
+) @auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") @transaction {
+  currentAdmin: query
+    @check(expr: "response.currentAdmin.users.size() > 0", message: "管理者のDB登録情報が見つかりません")
+    @redact {
+    users(where: {
+      firebaseUid: { eq_expr: "auth.uid" }
+      userType: { eq: "admin" }
+    }) {
+      userId
+    }
+  }
+  announcement_delete(key: { announcementId: $announcementId })
+}
 
-
-# ==========================================
+# 管理画面：危険物かつ未回収の投稿一覧
+query AdminListHazardousUncollectedPosts
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePosts(
+    where: {
+      hazardous: { eq: true }
+      collectionStatus: { eq: "未回収" }
+    }
+    orderBy: { postedAt: DESC }
+  ) {
+    postId
+    photoUrl
+    postedAt
+    comment
+  }
+}

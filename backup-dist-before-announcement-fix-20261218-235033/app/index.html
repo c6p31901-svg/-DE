@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>海岸美化 Web GIS Dashboard</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Turf.js (円およびポリゴン/ライン判定用) -->
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- 既存の style.css?v=2 -->
+    
+    <style>html,body,#leaflet-map{width:100%;height:100%;margin:0;padding:0}.side-menu-drawer{z-index:50;background-color:#f8fafc;flex-direction:column;width:280px;padding:1.5rem;transition:transform .3s ease-in-out;display:flex;position:fixed;top:0;bottom:0;left:0}.side-menu-drawer.is-closed{transform:translate(-100%)}.menu-overlay{z-index:40;background-color:#00000080;position:fixed;inset:0}.fullscreen-page{z-index:30;color:#f8fafc;background-color:#f8fafc;position:fixed;inset:0;overflow-y:auto}.hamburger-btn,.drawer-close-btn,.back-to-map-btn{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;justify-content:center;align-items:center;padding:.75rem;display:inline-flex;box-shadow:0 4px 6px -1px #0000001a}.geo-status-badge{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background-color:#0f172ad9;border:1px solid #334155;border-radius:9999px;align-items:center;gap:.5rem;padding:.5rem 1rem;font-size:.875rem;display:flex;box-shadow:0 4px 6px -1px #0000001a}.drawer-header{border-bottom:1px solid #334155;align-items:center;gap:1rem;margin-bottom:1rem;padding-bottom:1rem;display:flex}.drawer-title{font-size:1.25rem;font-weight:700}.drawer-nav{flex-direction:column;gap:.5rem;display:flex}.drawer-item{text-align:left;border-radius:.5rem;padding:.75rem 1rem;transition:background-color .2s}.drawer-item:hover{background-color:#1e293b}.trash-item{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;gap:1rem;padding:1rem;display:flex;box-shadow:0 1px 3px #0000001a}.trash-image-placeholder{color:#cbd5e1;background-color:#334155;border-radius:.375rem;justify-content:center;align-items:center;width:80px;height:80px;font-size:.75rem;display:flex}.custom-pin-danger,.custom-trash-icon,.custom-user-icon,.garbage-post-icon{background:0 0!important;border:none!important}body.auth-checking{visibility:hidden}body.auth-ready{visibility:visible}</style>
+  <script type="module" crossorigin src="/assets/app/index-C3RWtkKp.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-BZYvJyv1.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-DEcj-59I.js">
+  <link rel="modulepreload" crossorigin href="/assets/database-ColXhIAA.js">
+  <link rel="stylesheet" crossorigin href="/assets/index-CQ3yyQ3i.css">
+</head>
+<body class="bg-slate-950 font-sans text-slate-100 overflow-hidden auth-checking">
+
+    <!-- 🗺️ 地図エリア -->
+    <div id="leaflet-map" class="absolute inset-0 z-0" aria-label="インタラクティブマップ"></div>
+
+    <!-- 🗑️ ごみ置き場マーカー表示切替ボタン -->
+    <button
+        id="trash-place-toggle-btn" style="bottom: 160px; touch-action: manipulation;"
+        type="button"
+        aria-label="ごみ置き場マーカーを表示"
+        aria-pressed="false"
+        title="ごみ置き場マーカーを表示"
+        class="absolute right-6 z-20 px-3 h-12 rounded-xl bg-slate-900/95 border border-emerald-500/70 text-white shadow-xl flex items-center justify-center gap-2 hover:bg-slate-700 transition"
+        style="bottom: 160px;">
+        <i class="fa-solid fa-trash-can text-emerald-400 text-lg"></i>
+        <span class="text-xs font-bold">ごみ置き場</span>
+    </button>
+
+    <!-- 📍 現在地へ滑らかに移動するボタン -->
+    <button
+        id="map-current-location-btn"
+        type="button"
+        aria-label="現在地へ移動して拡大"
+        title="現在地へ移動して拡大"
+        class="absolute right-6 z-20 w-12 h-12 rounded-full bg-slate-900/95 border border-slate-600 text-white shadow-xl flex items-center justify-center hover:bg-slate-700 transition"
+        style="bottom: 100px;">
+        <i class="fa-solid fa-crosshairs text-xl"></i>
+    </button>
+
+    <!-- ⏱️ タイムスライダーパネル（左下） -->
+    <div id="time-slider-panel" class="absolute bottom-6 left-6 right-16 max-w-md z-10 bg-slate-900/90 backdrop-blur-md px-4 py-3 rounded-2xl border border-slate-700 shadow-xl">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2">
+                <i class="fa-regular fa-clock text-cyan-400 text-sm"></i>
+                <span class="text-xs font-bold text-slate-100">時系列フィルター</span>
+                <span id="time-slider-label" class="text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">全期間</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="time-slider-count" class="text-[11px] text-slate-300 font-medium"></span>
+                <button id="time-slider-play-btn" type="button" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-600 transition">
+                    ▶ 再生
+                </button>
+            </div>
+        </div>
+        <input id="time-slider-input" type="range" min="0" max="4" step="1" value="4" aria-label="表示期間スライダー" class="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
+        <div class="flex justify-between text-[10px] text-slate-400 mt-1 select-none">
+            <span>24h以内</span>
+            <span>3日以内</span>
+            <span>7日以内</span>
+            <span>14日以内</span>
+            <span>全期間</span>
+        </div>
+        <div id="time-slider-cutoff" class="text-[10px] text-slate-400 mt-1 text-right">すべての投稿データを表示中</div>
+    </div>
+
+    <!-- ☰ ハンバーガーボタン & GPSステータス -->
+    <div class="absolute top-6 left-6 z-10 flex items-center gap-3">
+        <button id="menu-open-btn" aria-label="メニューを開く" class="hamburger-btn">
+            <i class="fa-solid fa-bars text-xl"></i>
+        </button>
+        <!-- 📍 GPSステータス表示パネル -->
+        <div id="geo-status-badge" class="geo-status-badge">
+            <span id="geo-status-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+            <span id="geo-status-text" class="text-slate-200">現在地を取得中...</span>
+        </div>
+    </div>
+
+    <!-- 📊 ヒートマップ凡例（右上） -->
+    <div class="absolute top-6 right-6 z-10 bg-slate-900/85 backdrop-blur-md px-3.5 py-2.5 rounded-xl border border-slate-700 shadow-lg text-xs space-y-1.5">
+        <div class="font-bold text-slate-100 flex items-center justify-between gap-3">
+            <span>推奨清掃区域</span>
+            <span id="db-sync-status" class="text-[10px] text-amber-400 font-normal">DB接続中...</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3 rounded-sm bg-red-500/75 border border-red-400 inline-block"></span>
+            <span class="text-slate-200">ゴミ多め（3件以上）</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3 rounded-sm bg-yellow-400/65 border border-blue-400 inline-block"></span>
+            <span class="text-slate-200">ゴミ少なめ（1〜2件）</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="w-3.5 h-3 rounded-sm bg-purple-500/80 border border-purple-300 inline-block"></span>
+            <span class="text-slate-200">危険物要注意（⚠️）</span>
+        </div>
+    </div>
+
+    <!-- LINEログイン状態 -->
+    <div id="map-auth-panel"
+         class="absolute right-6 z-20 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-xl shadow-lg p-3 flex items-center gap-3"
+         style="top: 175px; max-width: calc(100vw - 3rem);">
+
+        <div class="min-w-0">
+            <div id="map-auth-status"
+                 class="text-xs text-slate-300">
+                ログイン状態を確認中...
+            </div>
+            <div id="map-auth-name"
+                 class="text-sm font-bold text-white truncate">
+            </div>
+        </div>
+
+        <button id="map-line-login"
+                type="button"
+                class="shrink-0 px-3 py-2 rounded-lg bg-green-600 hover:bg-green-500 text-white text-xs font-bold">
+            LINEログイン
+        </button>
+
+        <button id="map-line-logout"
+                type="button"
+                class="hidden shrink-0 px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs">
+            ログアウト
+        </button>
+    </div>
+
+    <!-- ⬛ メニュー背景オーバーレイ -->
+    <div id="menu-overlay" class="menu-overlay hidden"></div>
+
+    <!-- 📱 サイドメニュー -->
+    <aside id="side-menu" class="side-menu-drawer is-closed">
+        <div class="drawer-header">
+            <button id="menu-close-btn" aria-label="メニューを閉じる" class="drawer-close-btn">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <span class="drawer-title">メニュー</span>
+        </div>
+
+        <nav class="drawer-nav">
+            <button id="nav-notice-btn" class="drawer-item">お知らせ</button>
+            <button id="nav-trash-btn" class="drawer-item">ごみ一覧</button>
+            <button id="nav-notify-btn" class="drawer-item">通知</button>
+                    <button id="nav-garbage-bag-btn" class="drawer-item">ごみ袋設置報告</button>
+        </nav>
+    </aside>
+
+    <!-- 📄 お知らせ画面 -->
+    <section id="notice-page" class="fullscreen-page hidden">
+    <div class="p-6 max-w-2xl mx-auto w-full">
+        <button class="back-to-map-btn mb-6" aria-label="マップに戻る">
+            <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="space-y-10 pt-2">
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">ボランティア活動募集</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-volunteer" class="space-y-4"></div>
+            </article>
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">危険海岸漂着物のお知らせ</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-hazard" class="space-y-4"></div>
+            </article>
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">その他のお知らせ</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-other" class="space-y-4"></div>
+            </article>
+        </div>
+    </div>
+</section>
+<section id="trash-page" class="fullscreen-page hidden">
+        <header class="flex items-center gap-4 px-6 py-4 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
+            <button class="back-to-map-btn" aria-label="マップに戻る">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <h1 class="text-lg font-bold text-center flex-1 pr-8">ごみ一覧機能</h1>
+        </header>
+
+        <div id="trash-list" class="p-6 max-w-2xl mx-auto w-full space-y-6 text-white">
+            <p class="text-white">投稿を読み込んでいます...</p>
+        </div>
+    </section>
+
+    <!-- 🔔 通知画面 -->
+    <section id="notify-page" class="fullscreen-page hidden">
+        <header class="flex items-center gap-4 px-6 py-4 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
+            <button class="back-to-map-btn" aria-label="マップに戻る">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <h1 id="notify-page-title" class="text-lg font-bold text-center flex-1 pr-8">通知</h1>
+        </header>
+
+        <div id="notification-list-view" class="p-4 max-w-2xl mx-auto w-full">
+            <p id="notification-loading" class="text-center text-slate-400 py-12">
+                通知を読み込んでいます...
+            </p>
+            <div id="notification-list" class="space-y-3"></div>
+        </div>
+
+        <div id="notification-detail-view" class="hidden p-4 max-w-2xl mx-auto w-full">
+<article class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden">
+    <div class="flex justify-start px-5 pt-2">
+        <button id="notification-detail-back"
+            class="text-white flex items-center gap-2">
+            <i class="fa-solid fa-chevron-left"></i>
+            通知一覧に戻る
+        </button>
+    </div>
+                <div id="notification-detail-photo"
+                    class="bg-slate-900 min-h-40 flex items-center justify-center">
+                </div>
+
+                <div class="p-5 space-y-5">
+                    <h2 class="text-lg font-bold text-white">ごみが回収されました</h2>
+                    <p id="notification-detail-content" class="text-slate-300"></p>
+
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-sm text-slate-400">通知日時</p>
+                            <p id="notification-detail-notified-at" class="text-white mt-1"></p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-slate-400">回収日時</p>
+                            <p id="notification-detail-collected-at" class="text-white mt-1"></p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-slate-400">回収者</p>
+                            <p id="notification-detail-collector" class="text-white mt-1"></p>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <!-- ⚙️ スクリプト（超軽量・瞬時描画＋DB連動＆ローカルデモ自動切替） -->
+    <script>
+        let map;
+        let userMarker = null;
+        let trashPlaceLayerGroup = null;
+        let trashPlaceVisible = false;
+
+        // 🟡 従来の円領域（GPS判定・海岸判定用に維持）
+        const allowedZones = [
+            { id: 'west', name: '西側エリア', center: [35.3172, 139.3875], radius: 400 },
+            { id: 'east', name: '東側エリア', center: [35.3168, 139.4010], radius: 600 }
+        ];
+
+        // 🔷 外部GeoJSONデータ保存用変数
+        let loadedCoastalZones = null;
+
+        // 🗺️ ヒートマップ＆マーカー描画用レイヤーグループ
+        let heatmapZoneLayerGroup = null;
+        let hazardLayerGroup = null;
+        let postMarkerLayerGroup = null;
+
+        // ⚠️ 危険物判定キーワード
+        const HAZARD_KEYWORDS = ['危険', '注射器', '針', 'ガラス', '割れ', '薬品', '刃物', 'バッテリー', '医療'];
+
+        function isHazardousPost(post) {
+            if (post.isHazardous === true) return true;
+            const comment = String(post.comment || '');
+            return HAZARD_KEYWORDS.some(keyword => comment.includes(keyword));
+        }
+
+        // 🧪 ローカル検証用サンプルデータ（本番サーバー上では使われず、ローカルでCORSブロックされた時だけ表示）
+        const LOCAL_PREVIEW_POSTS = [
+            { latitude: 35.31730, longitude: 139.39960, postedAt: new Date(Date.now() - 3600000).toISOString(), comment: 'ペットボトル散乱', collectionStatus: '未回収', user: { displayName: 'テスト投稿者A' } },
+            { latitude: 35.31735, longitude: 139.39975, postedAt: new Date(Date.now() - 5400000).toISOString(), comment: 'プラごみ多数', collectionStatus: '未回収', user: { displayName: 'テスト投稿者B' } },
+            { latitude: 35.31725, longitude: 139.39990, postedAt: new Date(Date.now() - 7200000).toISOString(), comment: 'ビニール袋', collectionStatus: '未回収', user: { displayName: 'テスト投稿者C' } },
+            { latitude: 35.31740, longitude: 139.40005, postedAt: new Date(Date.now() - 9000000).toISOString(), comment: '空き缶', collectionStatus: '未回収', user: { displayName: 'テスト投稿者D' } },
+            { latitude: 35.31680, longitude: 139.40650, postedAt: new Date(Date.now() - 1800000).toISOString(), comment: '流木とプラスチック', collectionStatus: '未回収', user: { displayName: 'テスト投稿者E' } },
+            { latitude: 35.31650, longitude: 139.39850, postedAt: new Date(Date.now() - 1200000).toISOString(), comment: '危険物：注射器・ガラス片あり', collectionStatus: '未回収', user: { displayName: 'パトロール隊' } }
+        ];
+
+        // 🌊 海岸エリア内判定（Polygon / MultiPolygon / LineString / allowedZones 対応）
+        function isPostInCoastalArea(post) {
+            const lat = Number(post.latitude);
+            const lng = Number(post.longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                return false;
+            }
+
+            const pt = turf.point([lng, lat]);
+
+            // 1. 固定の許可エリア（西側・東側エリア）内かチェック
+            for (const zone of allowedZones) {
+                const zoneCenter = turf.point([zone.center[1], zone.center[0]]);
+                if (turf.distance(pt, zoneCenter, { units: 'meters' }) <= zone.radius) {
+                    return true;
+                }
+            }
+
+            // 2. coastal_zones.geojson のエリア内かチェック
+            if (loadedCoastalZones && Array.isArray(loadedCoastalZones.features)) {
+                for (const feature of loadedCoastalZones.features) {
+                    if (!feature || !feature.geometry) continue;
+                    const geomType = feature.geometry.type;
+                    if (geomType === 'Polygon' || geomType === 'MultiPolygon') {
+                        if (turf.booleanPointInPolygon(pt, feature)) return true;
+                    } else if (geomType === 'LineString' || geomType === 'MultiLineString') {
+                        if (turf.pointToLineDistance(pt, feature, { units: 'meters' }) <= 80) return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        let latestRawPosts = [];
+        let timePlayTimer = null;
+        const TIME_FILTER_STEPS = [
+            { label: '24時間以内', hours: 24 },
+            { label: '3日以内', hours: 24 * 3 },
+            { label: '7日以内', hours: 24 * 7 },
+            { label: '14日以内', hours: 24 * 14 },
+            { label: '全期間', hours: null }
+        ];
+
+        function filterPostsByTimeSlider(posts) {
+            const sliderEl = document.getElementById('time-slider-input');
+            const labelEl = document.getElementById('time-slider-label');
+            const countEl = document.getElementById('time-slider-count');
+            const cutoffEl = document.getElementById('time-slider-cutoff');
+
+            const stepIndex = sliderEl ? Number(sliderEl.value) : 4;
+            const step = TIME_FILTER_STEPS[stepIndex] || TIME_FILTER_STEPS[4];
+
+            let filtered = posts;
+            if (step.hours !== null) {
+                const cutoffMs = Date.now() - step.hours * 60 * 60 * 1000;
+                filtered = posts.filter(p => {
+                    if (!p.postedAt) return false;
+                    const t = new Date(p.postedAt).getTime();
+                    return !Number.isNaN(t) && t >= cutoffMs;
+                });
+                if (cutoffEl) {
+                    const d = new Date(cutoffMs);
+                    const formatted = d.toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    cutoffEl.textContent = formatted + ' 以降の投稿を表示';
+                }
+            } else if (cutoffEl) {
+                cutoffEl.textContent = 'すべての投稿データを表示中';
+            }
+
+            if (labelEl) labelEl.textContent = step.label;
+            if (countEl) countEl.textContent = '表示: ' + filtered.length + ' / ' + posts.length + '件';
+            return filtered;
+        }
+
+        function setupTimeSliderControls() {
+            const sliderEl = document.getElementById('time-slider-input');
+            const playBtn = document.getElementById('time-slider-play-btn');
+            if (!sliderEl || sliderEl.dataset.bound) return;
+            sliderEl.dataset.bound = 'true';
+
+            sliderEl.addEventListener('input', () => {
+                renderDatabaseHeatmap(latestRawPosts);
+            });
+
+            if (playBtn) {
+                playBtn.addEventListener('click', () => {
+                    if (timePlayTimer) {
+                        clearInterval(timePlayTimer);
+                        timePlayTimer = null;
+                        playBtn.textContent = '▶ 再生';
+                        return;
+                    }
+                    playBtn.textContent = '⏹ 停止';
+                    sliderEl.value = '0';
+                    renderDatabaseHeatmap(latestRawPosts);
+
+                    timePlayTimer = setInterval(() => {
+                        const next = Number(sliderEl.value) + 1;
+                        if (next >= TIME_FILTER_STEPS.length) {
+                            clearInterval(timePlayTimer);
+                            timePlayTimer = null;
+                            playBtn.textContent = '▶ 再生';
+                            return;
+                        }
+                        sliderEl.value = String(next);
+                        renderDatabaseHeatmap(latestRawPosts);
+                    }, 1200);
+                });
+            }
+        }
+
+        // ⚡ 超軽量クラスタリング＆エリア色分け
+        function renderDatabaseHeatmap(rawPosts) {
+            latestRawPosts = Array.isArray(rawPosts) ? rawPosts : [];
+            setupTimeSliderControls();
+
+            // 海岸エリア内の投稿のみを抽出して表示対象にする
+            const coastalOnlyPosts = latestRawPosts.filter(isPostInCoastalArea);
+            const posts = filterPostsByTimeSlider(coastalOnlyPosts);
+            if (!map || !heatmapZoneLayerGroup) return;
+
+            heatmapZoneLayerGroup.clearLayers();
+            hazardLayerGroup.clearLayers();
+            postMarkerLayerGroup.clearLayers();
+
+            // 未回収かつ海岸エリア内の投稿
+            const activePosts = posts.filter(p => p.collectionStatus !== '回収済み');
+
+            // 1️⃣ 投稿座標を約200m四方のエリアキーに高速グルーピング
+            const clusters = new Map();
+            const CELL_LAT = 0.0018;
+            const CELL_LNG = 0.0022;
+
+            activePosts.forEach(post => {
+                const lat = Number(post.latitude);
+                const lng = Number(post.longitude);
+
+                const gx = Math.floor(lng / CELL_LNG);
+                const gy = Math.floor(lat / CELL_LAT);
+                const key = `${gx}_${gy}`;
+
+                if (!clusters.has(key)) {
+                    clusters.set(key, { posts: [], sumLat: 0, sumLng: 0 });
+                }
+                const c = clusters.get(key);
+                c.posts.push(post);
+                c.sumLat += lat;
+                c.sumLng += lng;
+            });
+
+            // 2️⃣ 集計されたエリアごとに黄（1〜2件）・赤（3件以上）のゾーンを描画
+            let areaIdx = 1;
+            clusters.forEach((cluster) => {
+                const count = cluster.posts.length;
+                const centerLat = cluster.sumLat / count;
+                const centerLng = cluster.sumLng / count;
+
+                const isHigh = count >= 3;
+                const fillColor = isHigh ? '#ef4444' : '#facc15';
+                const strokeColor = isHigh ? '#dc2626' : '#eab308';
+                const statusLabel = isHigh ? '優先清掃エリア（ゴミ多め）' : '清掃推奨（ゴミ少なめ）';
+
+                L.circle([centerLat, centerLng], {
+                    radius: 160,
+                    color: strokeColor,
+                    fillColor: fillColor,
+                    fillOpacity: isHigh ? 0.60 : 0.55,
+                    weight: 2
+                }).bindPopup(`
+                    <div class="p-1 text-slate-900">
+                        <strong class="text-sm font-bold">推奨清掃ゾーン #${areaIdx++}</strong><br>
+                        <span class="text-xs">未回収ゴミ件数：<b>${count}件</b></span><br>
+                        <span class="text-xs text-slate-300">${statusLabel}</span>
+                    </div>
+                `).addTo(heatmapZoneLayerGroup);
+            });
+
+            // 3️⃣ 危険物エリアの自動重ね表示（紫エリア＋⚠️マーカー）
+            activePosts.filter(isHazardousPost).forEach(post => {
+                const lat = Number(post.latitude);
+                const lng = Number(post.longitude);
+
+                L.circle([lat, lng], {
+                    radius: 85,
+                    color: '#9333ea',
+                    fillColor: '#a855f7',
+                    fillOpacity: 0.65,
+                    weight: 2
+                }).bindPopup(`
+                    <div class="p-1 text-slate-900">
+                        <strong class="text-sm font-bold text-purple-700">⚠️ 危険物要注意区域</strong><br>
+                        <span class="text-xs">${escapeHtml(post.comment || '危険物報告あり')}</span>
+                    </div>
+                `).addTo(hazardLayerGroup);
+
+                L.marker([lat, lng], {
+                    icon: L.divIcon({
+                        className: 'custom-pin-danger',
+                        html: '<div class="bg-red-500 text-white rounded-full p-2 shadow-lg border-2 border-white flex items-center justify-center w-9 h-9 animate-bounce text-sm">⚠️</div>',
+                        iconSize: [36, 36],
+                        iconAnchor: [18, 18]
+                    }),
+                    zIndexOffset: 1000
+                }).bindPopup(createPostPopupElement(post, true)).addTo(postMarkerLayerGroup);
+            });
+
+            // 4️⃣ 通常のゴミ投稿マーカー（海岸エリア内・未回収のみ）
+            const normalGarbageIcon = L.divIcon({
+                className: 'garbage-post-icon',
+                html: `
+                    <div style="width: 34px; height: 34px; background: #ffffff; border: 3px solid #f97316; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);">
+                        <svg width="18" height="18" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M9 4 L15 4 L17 7 L19 19 Q19 21 17 21 L7 21 Q5 21 5 19 L7 7 Z" fill="#fb923c" stroke="#ea580c" stroke-width="1.5" stroke-linejoin="round"/>
+                            <path d="M9 4 Q12 7 15 4" fill="none" stroke="#ea580c" stroke-width="1.5" stroke-linecap="round"/>
+                            <path d="M9 11 L15 11" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                `,
+                iconSize: [34, 34],
+                iconAnchor: [17, 17],
+                popupAnchor: [0, -17]
+            });
+
+            activePosts.forEach(post => {
+                const lat = Number(post.latitude);
+                const lng = Number(post.longitude);
+
+                L.marker([lat, lng], { icon: normalGarbageIcon })
+                    .bindPopup(createPostPopupElement(post, false))
+                    .addTo(postMarkerLayerGroup);
+            });
+        }
+
+        // 一般利用者向け回収処理
+        async function handleCollectionButton(postId, button) {
+            if (!postId || !button) return;
+
+            if (!window.markPostCollected) {
+                alert('回収機能を読み込めませんでした。ページを再読み込みしてください。');
+                return;
+            }
+
+            const previousPosts = latestRawPosts;
+
+            // 画面を先に更新する（楽観的更新）
+            const updatedPosts = previousPosts.map(post =>
+                String(post.postId) === String(postId)
+                    ? { ...post, collectionStatus: '回収済み' }
+                    : post
+            );
+
+            button.disabled = true;
+            button.textContent = '処理中...';
+
+            latestRawPosts = updatedPosts;
+            renderDatabaseHeatmap(updatedPosts);
+            renderTrashListPage(updatedPosts);
+
+            try {
+                await window.markPostCollected(postId);
+                console.log('回収状況をDBに保存しました:', postId);
+            } catch (error) {
+                console.error('POST_COLLECTION_ERROR:', error);
+                latestRawPosts = previousPosts;
+                renderDatabaseHeatmap(previousPosts);
+                renderTrashListPage(previousPosts);
+                alert(error?.message || '回収状況の更新に失敗しました。');
+            }
+        }
+
+        function createPostPopupElement(post, isHazard) {
+            const container = document.createElement('div');
+            container.style.minWidth = '180px';
+            container.style.color = '#0f172a';
+
+            const canCollect =
+                !isHazard &&
+                post.postId &&
+                post.collectionStatus === '未回収';
+
+            container.innerHTML = `
+                <strong style="color:${isHazard ? '#9333ea' : '#ea580c'};">
+                    ${isHazard ? '⚠️ 危険物投稿' : 'ごみ投稿'}
+                </strong>
+                <p style="margin:4px 0;font-size:12px;">撮影日時：${escapeHtml(formatDateTime(post.postedAt))}</p>
+                <p style="margin:4px 0;font-size:12px;">経過時間：${escapeHtml(formatElapsed(post.postedAt))}</p>
+                <p style="margin:4px 0;font-size:12px;">投稿者：${escapeHtml(post.user?.displayName || '投稿者不明')}</p>
+                <p style="margin:4px 0;font-size:12px;">コメント：${escapeHtml(post.comment || 'コメントなし')}</p>
+                <p style="margin:4px 0;font-size:12px;">回収状況：${escapeHtml(post.collectionStatus || '未設定')}</p>
+                ${post.photoUrl ? `<img src="${escapeHtml(post.photoUrl)}" alt="ごみ写真" style="display:block;max-width:200px;max-height:140px;margin-top:8px;border-radius:6px;object-fit:cover;">` : ''}
+                ${canCollect ? `
+                    <button type="button"
+                        data-collect-post-id="${escapeHtml(post.postId)}"
+                        style="margin-top:10px;padding:8px 12px;background:#059669;color:white;border:0;border-radius:6px;cursor:pointer;width:100%;">
+                        回収済みにする
+                    </button>
+                ` : ''}
+                ${isHazard ? `
+                    <p style="margin-top:8px;font-size:12px;color:#9333ea;">
+                        危険物のため一般利用者は回収せず、自治体等の専門窓口へ連絡してください。
+                    </p>
+                ` : ''}
+            `;
+
+            const button = container.querySelector('[data-collect-post-id]');
+            if (button) {
+                button.addEventListener('click', () => {
+                    handleCollectionButton(post.postId, button);
+                });
+            }
+
+            return container;
+        }
+
+        // 🔄 本番 Firebase Data Connect (SQL Connect) から直接データを取得する
+        async function fetchGarbagePostsFromDataConnect() {
+            return await window.fetchGarbagePosts();
+        }
+
+        async function syncFromDatabase() {
+            const syncLabel = document.getElementById('db-sync-status');
+            try {
+                const rawPosts = await fetchGarbagePostsFromDataConnect();
+                const coastalPosts = rawPosts.filter(isPostInCoastalArea);
+                if (syncLabel) {
+                    syncLabel.textContent = `DB連動済 (${coastalPosts.length}件)`;
+                    syncLabel.className = 'text-[10px] text-emerald-400 font-normal';
+                }
+                renderDatabaseHeatmap(rawPosts);
+                renderTrashListPage(coastalPosts);
+            } catch (err) {
+                console.error('DB_SYNC_ERROR:', err);
+                const coastalPreview = LOCAL_PREVIEW_POSTS.filter(isPostInCoastalArea);
+                if (syncLabel) {
+                    syncLabel.textContent = `ローカル検証中 (${coastalPreview.length}件)`;
+                    syncLabel.className = 'text-[10px] text-sky-400 font-normal';
+                }
+                renderDatabaseHeatmap(LOCAL_PREVIEW_POSTS);
+                renderTrashListPage(coastalPreview);
+            }
+        }
+
+        function renderTrashListPage(posts) {
+            const listEl = document.getElementById('trash-list');
+            if (!listEl) return;
+
+            // 海岸エリア内 かつ 未回収投稿だけを表示する
+            const uncollectedPosts = posts.filter(
+                post => isPostInCoastalArea(post) && post.collectionStatus !== '回収済み'
+            );
+
+            if (uncollectedPosts.length === 0) {
+                listEl.innerHTML = '<p class="text-white">未回収の投稿はありません。</p>';
+                return;
+            }
+
+            const sorted = [...uncollectedPosts].sort(
+                (a, b) => new Date(b.postedAt ?? 0) - new Date(a.postedAt ?? 0)
+            );
+
+            listEl.innerHTML = sorted.map(post => {
+                const hazardous = isHazardousPost(post);
+                const canCollect =
+                    !hazardous &&
+                    post.postId &&
+                    post.collectionStatus === '未回収';
+
+                return `
+                    <article class="trash-item">
+                        <div class="shrink-0">
+                            ${post.photoUrl
+                                ? `<img src="${escapeHtml(post.photoUrl)}" alt="投稿されたごみの写真" class="w-24 h-24 object-cover rounded border" loading="lazy">`
+                                : `<div class="trash-image-placeholder">写真なし</div>`
+                            }
+                        </div>
+                        <div class="flex-1 min-w-0 space-y-1 text-sm text-slate-100">
+                            <div class="flex flex-wrap justify-between gap-2 text-xs text-slate-300">
+                                <span>撮影: ${escapeHtml(formatDateTime(post.postedAt))}</span>
+                                <span>経過: ${escapeHtml(formatElapsed(post.postedAt))}</span>
+                            </div>
+                            <p class="font-bold pt-1">${escapeHtml(post.comment || 'コメントなし')}</p>
+                            <p class="text-xs text-slate-300">
+                                投稿者: ${escapeHtml(post.user?.displayName || '投稿者不明')}
+                                / 状況: ${escapeHtml(post.collectionStatus || '未設定')}
+                            </p>
+                            <p class="text-[11px] text-slate-300">
+                                座標: ${escapeHtml(post.latitude)}, ${escapeHtml(post.longitude)}
+                            </p>
+                            ${canCollect ? `
+                                <button type="button"
+                                    data-collect-post-id="${escapeHtml(post.postId)}"
+                                    class="mt-2 px-3 py-2 rounded bg-emerald-600 text-white text-xs font-bold">
+                                    回収済みにする
+                                </button>
+                            ` : ''}
+                            ${hazardous && post.collectionStatus !== '回収済み' ? `
+                                <p class="text-xs text-purple-300">
+                                    危険物のため一般利用者は回収せず、専門窓口へ連絡してください。
+                                </p>
+                            ` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            listEl.onclick = function(event) {
+                const button = event.target.closest('[data-collect-post-id]');
+                if (!button || !listEl.contains(button)) return;
+
+                const postId = button.dataset.collectPostId;
+                handleCollectionButton(postId, button);
+            };
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+        function formatDateTime(val) {
+            if (!val) return '日時不明';
+            const d = new Date(val);
+            return Number.isNaN(d.getTime()) ? '日時不明' : d.toLocaleString('ja-JP');
+        }
+        function formatElapsed(val) {
+            if (!val) return '日時不明';
+            const d = new Date(val);
+            if (Number.isNaN(d.getTime())) return '日時不明';
+            const mins = Math.floor(Math.max(0, Date.now() - d.getTime()) / 60000);
+            const hours = Math.floor(mins / 60);
+            const days = Math.floor(hours / 24);
+            return days > 0 ? `${days}日${hours % 24}時間` : hours > 0 ? `${hours}時間${mins % 60}分` : `${mins}分`;
+        }
+
+        // 🗺️ 地図の初期化（瞬時に動作）
+        function initMap() {
+            const defaultLatLng = [35.3168, 139.3985];
+            
+            map = L.map('leaflet-map', {
+                zoomControl: false, 
+                attributionControl: false 
+            }).setView(defaultLatLng, 14);
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            // 国土地理院 シームレス写真タイル
+            L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", {
+                maxNativeZoom: 18,
+                minZoom: 9
+            }).addTo(map);
+
+            // レイヤーグループ初期化
+            heatmapZoneLayerGroup = L.layerGroup().addTo(map);
+            hazardLayerGroup = L.layerGroup().addTo(map);
+            postMarkerLayerGroup = L.layerGroup().addTo(map);
+
+            // ごみ置き場専用レイヤー（初期状態は非表示）
+            trashPlaceLayerGroup = L.layerGroup();
+
+            // 🔷 coastal_zones.geojson?v=2 の読み込み完了後にDB同期を実行
+            fetch('./coastal_zones.geojson?v=2')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    loadedCoastalZones = data;
+                    syncFromDatabase();
+                    const polygonLayer = L.geoJSON(data, {
+                        style: {
+                            color: '#06b6d4',
+                            fillColor: '#0891b2',
+                            fillOpacity: 0.25,
+                            weight: 2
+                        },
+                        onEachFeature: function(feature, layer) {
+                            const id = feature.properties?.id || '海岸エリア';
+                            layer.bindPopup(`
+                                <div class="p-1 text-slate-900">
+                                    <strong class="text-sm font-bold">${escapeHtml(id)}</strong><br>
+                                    <span class="text-xs text-slate-300">海岸管理ジオフェンス区域</span>
+                                </div>
+                            `);
+                        }
+                    }).addTo(map);
+
+                    if (polygonLayer.getBounds().isValid()) {
+                        map.fitBounds(polygonLayer.getBounds(), { padding: [50, 50] });
+                    }
+                })
+                .catch(error => {
+                    console.error('海岸線 GeoJSON (coastal_zones.geojson?v=2) の読み込みに失敗しました:', error);
+                    syncFromDatabase();
+                });
+
+            loadGeoJSONOnMap();
+            startGeolocationWatch();
+
+            setInterval(syncFromDatabase, 30000);
+            setTimeout(() => { map.invalidateSize(); }, 300);
+        }
+
+        function loadGeoJSONOnMap() {
+            const customTrashIcon = L.divIcon({
+                className: 'custom-trash-icon',
+                html: '<div class="bg-emerald-600 text-white p-2 rounded-full border-2 border-white shadow-md text-xs flex items-center justify-center w-8 h-8">🗑️</div>',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+
+            fetch('Untitled.geojson')
+                .then(response => response.ok ? response.json() : null)
+                .then(data => {
+                    if (!data) return;
+                    trashPlaceLayerGroup.clearLayers();
+                    L.geoJSON(data, {
+                        pointToLayer: (feature, latlng) => L.marker(latlng, { icon: customTrashIcon }),
+                        onEachFeature: (feature, layer) => {
+                            const props = feature.properties || {};
+                            const name = props.name || 'ごみ置き場';
+                            let description = props.description ? (typeof props.description === 'object' ? (props.description.value || '') : props.description) : '詳細情報なし';
+                            layer.bindPopup(`
+                                <div class="p-1 max-w-xs text-slate-900">
+                                    <strong class="text-base text-emerald-800">${name}</strong>
+                                    <div class="mt-2 text-xs leading-relaxed overflow-hidden">${description}</div>
+                                </div>
+                            `);
+                        }
+                    }).addTo(trashPlaceLayerGroup);
+                })
+                .catch(error => console.warn('Untitled.geojsonの読み込みをスキップしました:', error));
+        }
+
+        function startGeolocationWatch() {
+            if (!navigator.geolocation) {
+                updateStatusBadge(false, "Geolocation非対応ブラウザ");
+                return;
+            }
+
+            const userIcon = L.divIcon({
+                className: 'custom-user-icon',
+                html: '<div class="relative"><div class="w-5 h-5 bg-yellow-400 rounded-full border-2 border-white shadow-md"></div><div class="absolute -inset-1 rounded-full bg-yellow-400/40 animate-ping"></div></div>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+
+            navigator.geolocation.watchPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    if (!userMarker) {
+                        userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map).bindPopup("現在地");
+                    } else {
+                        userMarker.setLatLng([lat, lng]);
+                    }
+
+                    const userPoint = turf.point([lng, lat]);
+                    let detectedZoneName = null;
+
+                    for (const zone of allowedZones) {
+                        const zoneCenter = turf.point([zone.center[1], zone.center[0]]);
+                        const distanceMeters = turf.distance(userPoint, zoneCenter, { units: 'meters' });
+                        if (distanceMeters <= zone.radius) {
+                            detectedZoneName = zone.name;
+                            break;
+                        }
+                    }
+
+                    if (!detectedZoneName && loadedCoastalZones && loadedCoastalZones.features) {
+                        for (const feature of loadedCoastalZones.features) {
+                            const geomType = feature.geometry.type;
+                            if (geomType === 'Polygon' || geomType === 'MultiPolygon') {
+                                if (turf.booleanPointInPolygon(userPoint, feature)) {
+                                    detectedZoneName = feature.properties.id || '砂浜エリア';
+                                    break;
+                                }
+                            } else if (geomType === 'LineString' || geomType === 'MultiLineString') {
+                                const distanceKm = turf.pointToLineDistance(userPoint, feature, { units: 'kilometers' });
+                                if (distanceKm <= 0.08) {
+                                    detectedZoneName = feature.properties.id || '海岸沿い';
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (detectedZoneName) {
+                        updateStatusBadge(true, `${detectedZoneName}: DB登録可能`);
+                    } else {
+                        updateStatusBadge(false, "エリア外: DB反映除外");
+                    }
+                },
+                (error) => {
+                    updateStatusBadge(false, "位置情報の取得失敗");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        function updateStatusBadge(isInside, message) {
+            const dot = document.getElementById('geo-status-dot');
+            const text = document.getElementById('geo-status-text');
+
+            text.innerText = message;
+            if (isInside) {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
+            } else {
+                dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+            }
+        }
+
+        // --- UI制御 ---
+        const sideMenu = document.getElementById('side-menu');
+        const overlay = document.getElementById('menu-overlay');
+        const pages = [
+            document.getElementById('notice-page'),
+            document.getElementById('trash-page'),
+            document.getElementById('notify-page')
+        ];
+
+        function toggleMenu(open) {
+            sideMenu.classList.toggle('is-closed', !open);
+            overlay.classList.toggle('hidden', !open);
+        }
+
+        function showPage(targetPage) {
+            toggleMenu(false);
+            pages.forEach(page => page.classList.add('hidden'));
+            targetPage.classList.remove('hidden');
+        }
+
+        function returnToMap() {
+            pages.forEach(page => page.classList.add('hidden'));
+            toggleMenu(false);
+        }
+
+        document.getElementById('menu-open-btn').addEventListener('click', () => toggleMenu(true));
+        document.getElementById('menu-close-btn').addEventListener('click', () => toggleMenu(false));
+        overlay.addEventListener('click', () => toggleMenu(false));
+
+        // 🗑️ ごみ置き場マーカーの表示・非表示切替
+        document.getElementById('trash-place-toggle-btn')
+            .addEventListener('click', (event) => {
+                if (!map || !trashPlaceLayerGroup) return;
+
+                const button = event.currentTarget;
+                trashPlaceVisible = !trashPlaceVisible;
+
+                if (trashPlaceVisible) {
+                    trashPlaceLayerGroup.addTo(map);
+                } else {
+                    map.removeLayer(trashPlaceLayerGroup);
+                }
+
+                button.setAttribute('aria-pressed', String(trashPlaceVisible));
+                button.setAttribute(
+                    'aria-label',
+                    trashPlaceVisible
+                        ? 'ごみ置き場マーカーを非表示'
+                        : 'ごみ置き場マーカーを表示'
+                );
+                button.title = trashPlaceVisible
+                    ? 'ごみ置き場マーカーを非表示'
+                    : 'ごみ置き場マーカーを表示';
+
+                button.classList.toggle('bg-emerald-700', trashPlaceVisible);
+                button.classList.toggle('border-emerald-400', trashPlaceVisible);
+                button.classList.toggle('bg-slate-900/95', !trashPlaceVisible);
+            });
+
+        // 📍 現在地へ滑らかに移動・拡大
+        document.getElementById('map-current-location-btn')
+            .addEventListener('click', () => {
+                if (!map) return;
+
+                // すでにGPS位置を取得できている場合
+                if (userMarker) {
+                    const target = userMarker.getLatLng();
+
+                    map.flyTo(
+                        target,
+                        Math.max(map.getZoom(), 17),
+                        {
+                            animate: true,
+                            duration: 1.6,
+                            easeLinearity: 0.25
+                        }
+                    );
+                    return;
+                }
+
+                // まだ現在地を取得できていない場合
+                if (!navigator.geolocation) {
+                    updateStatusBadge(false, "位置情報に対応していません");
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const target = [
+                            position.coords.latitude,
+                            position.coords.longitude
+                        ];
+
+                        map.flyTo(
+                            target,
+                            Math.max(map.getZoom(), 17),
+                            {
+                                animate: true,
+                                duration: 1.6,
+                                easeLinearity: 0.25
+                            }
+                        );
+                    },
+                    () => {
+                        updateStatusBadge(false, "現在地を取得できませんでした");
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 5000
+                    }
+                );
+            });
+
+        document.getElementById('nav-notice-btn').addEventListener('click', () => showPage(pages[0]));
+        document.getElementById('nav-trash-btn').addEventListener('click', () => {
+            syncFromDatabase();
+            showPage(pages[1]);
+        });
+        let myNotifications = [];
+
+        const notificationListView =
+            document.getElementById('notification-list-view');
+        const notificationDetailView =
+            document.getElementById('notification-detail-view');
+        const notificationList =
+            document.getElementById('notification-list');
+        const notificationLoading =
+            document.getElementById('notification-loading');
+
+        function showNotificationList() {
+            notificationListView.classList.remove('hidden');
+            notificationDetailView.classList.add('hidden');
+            document.getElementById('notify-page-title').textContent = '通知';
+        }
+
+        function showNotificationDetail(notification) {
+            if (!notification) return;
+
+            const post = notification.post;
+            const photoUrl = post?.photoUrl;
+            const photoArea =
+                document.getElementById('notification-detail-photo');
+
+            photoArea.replaceChildren();
+
+            if (
+    photoUrl &&
+    (/^https:\/\//i.test(photoUrl) ||
+     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+) {
+                const image = document.createElement('img');
+                image.src = photoUrl;
+                image.alt = '回収されたごみの写真';
+                image.className = 'w-full max-h-96 object-contain';
+                image.loading = 'lazy';
+                photoArea.appendChild(image);
+            } else {
+                photoArea.textContent = '写真はありません';
+                photoArea.className =
+                    'bg-slate-900 min-h-40 flex items-center justify-center text-slate-400';
+            }
+
+            document.getElementById('notification-detail-content').textContent =
+                notification.notificationContent || 'あなたが投稿したごみが回収されました。';
+
+            document.getElementById('notification-detail-notified-at').textContent =
+                formatDateTime(notification.notifiedAt);
+
+            document.getElementById('notification-detail-collected-at').textContent =
+                formatDateTime(post?.collectedAt);
+
+            document.getElementById('notification-detail-collector').textContent =
+                post?.collector?.displayName || '回収者不明';
+
+            notificationListView.classList.add('hidden');
+            notificationDetailView.classList.remove('hidden');
+            document.getElementById('notify-page-title').textContent = '通知詳細';
+        }
+
+        function renderNotificationList() {
+            notificationList.replaceChildren();
+
+            if (myNotifications.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'text-center text-slate-400 py-16';
+                empty.textContent = '通知はありません';
+                notificationList.appendChild(empty);
+                return;
+            }
+
+            myNotifications.forEach((notification, index) => {
+                const post = notification.post;
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.dataset.notificationIndex = String(index);
+                item.className =
+                    'w-full text-left flex items-center gap-4 p-4 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 transition';
+
+                const photoUrl = post?.photoUrl;
+
+                if (
+    photoUrl &&
+    (/^https:\/\//i.test(photoUrl) ||
+     /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(photoUrl))
+) {
+                    const image = document.createElement('img');
+                    image.src = photoUrl;
+                    image.alt = 'ごみの写真';
+                    image.loading = 'lazy';
+                    image.className = 'w-20 h-20 rounded-lg object-cover flex-shrink-0';
+                    item.appendChild(image);
+                } else {
+                    const placeholder = document.createElement('div');
+                    placeholder.className =
+                        'w-20 h-20 rounded-lg bg-slate-700 flex items-center justify-center text-slate-400 flex-shrink-0';
+                    placeholder.textContent = '写真なし';
+                    item.appendChild(placeholder);
+                }
+
+                const textArea = document.createElement('span');
+                textArea.className = 'min-w-0 flex-1';
+
+                const title = document.createElement('span');
+                title.className = 'block text-white font-bold';
+                title.textContent = 'ごみが回収されました';
+
+                const message = document.createElement('span');
+                message.className = 'block text-sm text-slate-300 mt-1';
+                message.textContent =
+                    notification.notificationContent || 'あなたが投稿したごみが回収されました。';
+
+                const date = document.createElement('span');
+                date.className = 'block text-xs text-slate-400 mt-2';
+                date.textContent = formatDateTime(notification.notifiedAt);
+
+                textArea.append(title, message, date);
+                item.appendChild(textArea);
+
+                const arrow = document.createElement('span');
+                arrow.className = 'text-slate-400';
+                arrow.textContent = '›';
+                item.appendChild(arrow);
+
+                notificationList.appendChild(item);
+            });
+        }
+
+        async function loadMyNotifications() {
+            showNotificationList();
+
+            notificationList.replaceChildren();
+            notificationLoading.classList.remove('hidden');
+            notificationLoading.textContent = '通知を読み込んでいます...';
+
+            try {
+                if (typeof window.fetchMyNotifications !== 'function') {
+                    throw new Error('通知取得機能を読み込めませんでした。');
+                }
+
+                myNotifications = await window.fetchMyNotifications();
+
+                notificationLoading.classList.add('hidden');
+                renderNotificationList();
+
+            } catch (error) {
+                console.error('通知取得エラー:', error);
+
+                notificationLoading.textContent =
+                    error.message || '通知を取得できませんでした。';
+
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.id = 'notification-retry';
+                retry.className =
+                    'mx-auto mt-4 block px-5 py-2 rounded-lg bg-slate-700 text-white';
+                retry.textContent = '再読み込み';
+                notificationList.appendChild(retry);
+            }
+        }
+
+        document.getElementById('nav-notify-btn').addEventListener('click', () => {
+            showPage(pages[2]);
+            loadMyNotifications();
+        });
+
+        notificationList.addEventListener('click', (event) => {
+            const retry = event.target.closest('#notification-retry');
+
+            if (retry) {
+                loadMyNotifications();
+                return;
+            }
+
+            const item = event.target.closest('[data-notification-index]');
+            if (!item) return;
+
+            const index = Number(item.dataset.notificationIndex);
+            showNotificationDetail(myNotifications[index]);
+        });
+
+        document.getElementById('notification-detail-back')
+            .addEventListener('click', showNotificationList);
+
+        document.getElementById('nav-garbage-bag-btn').addEventListener('click', () => {
+            toggleMenu(false);
+            window.location.href = '/app/garbage-bag/index.html';
+        });
+
+        document.querySelectorAll('.back-to-map-btn').forEach(btn => {
+            btn.addEventListener('click', returnToMap);
+        });
+
+        window.addEventListener('DOMContentLoaded', initMap);
+
+        // ======================================
+        // 地図画面のLINEログイン
+        // ======================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            const loginButton = document.getElementById('map-line-login');
+            const logoutButton = document.getElementById('map-line-logout');
+            const authStatus = document.getElementById('map-auth-status');
+            const authName = document.getElementById('map-auth-name');
+
+            if (!loginButton || !logoutButton || !authStatus || !authName) {
+                console.error('ログインUIの要素が見つかりません。');
+                return;
+            }
+
+            // LINEログイン
+            loginButton.addEventListener('click', () => {
+                location.href = '/camera/camera.html?returnTo=map';
+            });
+
+            // ログアウト
+            logoutButton.addEventListener('click', async () => {
+                try {
+                    await window.logoutMapUser();
+                    location.replace('/camera/camera.html?returnTo=map');
+                } catch (error) {
+                    console.error('ログアウトエラー:', error);
+                    alert('ログアウトに失敗しました。');
+                }
+            });
+
+            try {
+                // Firebaseの保存済みログイン状態を確認
+                const mapUser = await window.initializeMapAuth();
+
+                // 未ログインなら地図を表示せずカメラ画面へ移動
+                if (!mapUser) {
+                    console.log("Firebase未ログインのため、カメラ画面へ移動します。");
+                    location.replace("/camera/camera.html?returnTo=map");
+                    return;
+                }
+
+                // ログイン済みの場合だけ地図画面を表示
+                document.body.classList.remove("auth-checking");
+                document.body.classList.add("auth-ready");
+
+                // ログイン状態を監視
+                window.subscribeMapAuth((user, displayName, error) => {
+                    if (user && !error) {
+                        authStatus.textContent = 'ログイン中';
+                        authName.textContent = `${displayName || 'ユーザー'} さん`;
+                        loginButton.classList.add('hidden');
+                        logoutButton.classList.remove('hidden');
+                    } else if (user && error) {
+                        authStatus.textContent = 'DBユーザー登録に失敗しました';
+                        authName.textContent = '再読み込みしてください';
+                        loginButton.classList.add('hidden');
+                        logoutButton.classList.remove('hidden');
+                    } else {
+                        authStatus.textContent = 'ログインしていません';
+                        authName.textContent = '';
+                        loginButton.classList.remove('hidden');
+                        logoutButton.classList.add('hidden');
+                    }
+                });
+            } catch (error) {
+                console.error('地図画面ログイン初期化エラー:', error);
+                authStatus.textContent = 'ログイン状態を確認できません';
+                authName.textContent = '';
+                loginButton.classList.remove('hidden');
+            }
+        });
+
+        window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+

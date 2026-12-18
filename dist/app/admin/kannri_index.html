@@ -8,12 +8,13 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>#priority-list{display:none!important}</style>
-  <script type="module" crossorigin src="/assets/app/admin/kannri_index-BZyqCE0B.js"></script>
+  <script type="module" crossorigin src="/assets/app/admin/kannri_index-Bud1-S1A.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-BZYvJyv1.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-DjPpMBpm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-CIyTy8ez.js">
-  <link rel="modulepreload" crossorigin href="/assets/firebase-COdNklBQ.js">
-  <link rel="stylesheet" crossorigin href="/assets/kannri_index-BmDAbkfi.css">
+  <link rel="modulepreload" crossorigin href="/assets/firebase-BF9uwSuL.js">
+  <link rel="stylesheet" crossorigin href="/assets/kannri_index-ikIc_T0l.css">
 </head>
 <body>
   <aside class="sidebar">
@@ -164,7 +165,21 @@
             <label>タイトル<input id="notice-title" required maxlength="80" placeholder="例：高波に注意してください"></label>
             <label>カテゴリ<select id="notice-category"><option>気象・海象情報</option><option>ボランティア募集</option><option>危険物情報</option><option>その他</option></select></label>
             <label>本文<textarea id="notice-body" required rows="5" maxlength="500" placeholder="お知らせ内容を入力してください"></textarea></label>
+            <label>公開開始日時<input id="notice-publish-from" type="datetime-local" required></label>
+            <label>公開終了日時<input id="notice-published-until" type="datetime-local" required></label>
+            <label style="display:flex;align-items:center;gap:8px;">
+              <input id="notice-is-published" type="checkbox" checked style="width:auto;">
+              公開する
+            </label>
+            <div id="notice-external-url-wrap" hidden>
+              <label>募集ページURL<input id="notice-external-url" type="url" placeholder="https://example.com"></label>
+            </div>
+            <div id="notice-source-post-wrap" hidden>
+              <label>関連する危険物投稿<select id="notice-source-post"><option value="">投稿を選択してください</option></select></label>
+              <img id="notice-source-preview" alt="選択した危険物投稿の写真" hidden style="max-width:200px;">
+            </div>
             <button class="primary" type="submit">お知らせを追加</button>
+            <button id="notice-cancel-edit" type="button" hidden>編集をキャンセル</button>
           </form>
           <p class="demo-note">※ このデモでは画面内に追加されます。LINEへの実送信は行いません。</p>
         </section>

@@ -9,9 +9,12 @@ This README will guide you through the process of using the generated JavaScript
   - [*Connecting to the local Emulator*](#connecting-to-the-local-emulator)
 - [**Queries**](#queries)
   - [*AdminListAnnouncements*](#adminlistannouncements)
+  - [*PublicListAnnouncements*](#publiclistannouncements)
+  - [*AdminListHazardousUncollectedPosts*](#adminlisthazardousuncollectedposts)
 - [**Mutations**](#mutations)
   - [*CreateAnnouncement*](#createannouncement)
   - [*UpdateAnnouncement*](#updateannouncement)
+  - [*SetAnnouncementPublished*](#setannouncementpublished)
   - [*DeleteAnnouncement*](#deleteannouncement)
 
 # Accessing the connector
@@ -106,8 +109,10 @@ export interface AdminListAnnouncementsData {
     body?: string | null;
     announcementType?: string | null;
     publishedAt?: TimestampString | null;
-    publishedUntil?: TimestampString | null;
     publishFrom?: TimestampString | null;
+    publishedUntil?: TimestampString | null;
+    isPublished?: boolean | null;
+    externalUrl?: string | null;
     sourcePostId?: UUIDString | null;
     sourcePhotoUrl?: string | null;
   } & Announcement_Key)[];
@@ -161,6 +166,204 @@ console.log(data.announcements);
 executeQuery(ref).then((response) => {
   const data = response.data;
   console.log(data.announcements);
+});
+```
+
+## PublicListAnnouncements
+You can execute the `PublicListAnnouncements` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-announcements/index.d.ts](./index.d.ts):
+```typescript
+publicListAnnouncements(options?: ExecuteQueryOptions): QueryPromise<PublicListAnnouncementsData, undefined>;
+
+interface PublicListAnnouncementsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<PublicListAnnouncementsData, undefined>;
+}
+export const publicListAnnouncementsRef: PublicListAnnouncementsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+publicListAnnouncements(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<PublicListAnnouncementsData, undefined>;
+
+interface PublicListAnnouncementsRef {
+  ...
+  (dc: DataConnect): QueryRef<PublicListAnnouncementsData, undefined>;
+}
+export const publicListAnnouncementsRef: PublicListAnnouncementsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the publicListAnnouncementsRef:
+```typescript
+const name = publicListAnnouncementsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `PublicListAnnouncements` query has no variables.
+### Return Type
+Recall that executing the `PublicListAnnouncements` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `PublicListAnnouncementsData`, which is defined in [dataconnect-announcements/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface PublicListAnnouncementsData {
+  announcements: ({
+    announcementId: UUIDString;
+    title?: string | null;
+    body?: string | null;
+    announcementType?: string | null;
+    publishedAt?: TimestampString | null;
+    publishFrom?: TimestampString | null;
+    publishedUntil?: TimestampString | null;
+    externalUrl?: string | null;
+    sourcePostId?: UUIDString | null;
+    sourcePhotoUrl?: string | null;
+  } & Announcement_Key)[];
+}
+```
+### Using `PublicListAnnouncements`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, publicListAnnouncements } from '@dataconnect/announcements-generated';
+
+
+// Call the `publicListAnnouncements()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await publicListAnnouncements();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await publicListAnnouncements(dataConnect);
+
+console.log(data.announcements);
+
+// Or, you can use the `Promise` API.
+publicListAnnouncements().then((response) => {
+  const data = response.data;
+  console.log(data.announcements);
+});
+```
+
+### Using `PublicListAnnouncements`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, publicListAnnouncementsRef } from '@dataconnect/announcements-generated';
+
+
+// Call the `publicListAnnouncementsRef()` function to get a reference to the query.
+const ref = publicListAnnouncementsRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = publicListAnnouncementsRef(dataConnect);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.announcements);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.announcements);
+});
+```
+
+## AdminListHazardousUncollectedPosts
+You can execute the `AdminListHazardousUncollectedPosts` query using the following action shortcut function, or by calling `executeQuery()` after calling the following `QueryRef` function, both of which are defined in [dataconnect-announcements/index.d.ts](./index.d.ts):
+```typescript
+adminListHazardousUncollectedPosts(options?: ExecuteQueryOptions): QueryPromise<AdminListHazardousUncollectedPostsData, undefined>;
+
+interface AdminListHazardousUncollectedPostsRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<AdminListHazardousUncollectedPostsData, undefined>;
+}
+export const adminListHazardousUncollectedPostsRef: AdminListHazardousUncollectedPostsRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `QueryRef` function.
+```typescript
+adminListHazardousUncollectedPosts(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<AdminListHazardousUncollectedPostsData, undefined>;
+
+interface AdminListHazardousUncollectedPostsRef {
+  ...
+  (dc: DataConnect): QueryRef<AdminListHazardousUncollectedPostsData, undefined>;
+}
+export const adminListHazardousUncollectedPostsRef: AdminListHazardousUncollectedPostsRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the adminListHazardousUncollectedPostsRef:
+```typescript
+const name = adminListHazardousUncollectedPostsRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `AdminListHazardousUncollectedPosts` query has no variables.
+### Return Type
+Recall that executing the `AdminListHazardousUncollectedPosts` query returns a `QueryPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `AdminListHazardousUncollectedPostsData`, which is defined in [dataconnect-announcements/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface AdminListHazardousUncollectedPostsData {
+  garbagePosts: ({
+    postId: UUIDString;
+    photoUrl?: string | null;
+    postedAt: TimestampString;
+    comment?: string | null;
+  } & GarbagePost_Key)[];
+}
+```
+### Using `AdminListHazardousUncollectedPosts`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, adminListHazardousUncollectedPosts } from '@dataconnect/announcements-generated';
+
+
+// Call the `adminListHazardousUncollectedPosts()` function to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await adminListHazardousUncollectedPosts();
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await adminListHazardousUncollectedPosts(dataConnect);
+
+console.log(data.garbagePosts);
+
+// Or, you can use the `Promise` API.
+adminListHazardousUncollectedPosts().then((response) => {
+  const data = response.data;
+  console.log(data.garbagePosts);
+});
+```
+
+### Using `AdminListHazardousUncollectedPosts`'s `QueryRef` function
+
+```typescript
+import { getDataConnect, executeQuery } from 'firebase/data-connect';
+import { connectorConfig, adminListHazardousUncollectedPostsRef } from '@dataconnect/announcements-generated';
+
+
+// Call the `adminListHazardousUncollectedPostsRef()` function to get a reference to the query.
+const ref = adminListHazardousUncollectedPostsRef();
+
+// You can also pass in a `DataConnect` instance to the `QueryRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = adminListHazardousUncollectedPostsRef(dataConnect);
+
+// Call `executeQuery()` on the reference to execute the query.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeQuery(ref);
+
+console.log(data.garbagePosts);
+
+// Or, you can use the `Promise` API.
+executeQuery(ref).then((response) => {
+  const data = response.data;
+  console.log(data.garbagePosts);
 });
 ```
 
@@ -218,6 +421,8 @@ export interface CreateAnnouncementVariables {
   announcementType: string;
   publishFrom?: TimestampString | null;
   publishedUntil?: TimestampString | null;
+  isPublished?: boolean;
+  externalUrl?: string | null;
   sourcePostId?: UUIDString | null;
   sourcePhotoUrl?: string | null;
 }
@@ -244,6 +449,8 @@ const createAnnouncementVars: CreateAnnouncementVariables = {
   announcementType: ..., 
   publishFrom: ..., // optional
   publishedUntil: ..., // optional
+  isPublished: ..., // optional
+  externalUrl: ..., // optional
   sourcePostId: ..., // optional
   sourcePhotoUrl: ..., // optional
 };
@@ -252,7 +459,7 @@ const createAnnouncementVars: CreateAnnouncementVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await createAnnouncement(createAnnouncementVars);
 // Variables can be defined inline as well.
-const { data } = await createAnnouncement({ title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
+const { data } = await createAnnouncement({ title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., isPublished: ..., externalUrl: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -280,6 +487,8 @@ const createAnnouncementVars: CreateAnnouncementVariables = {
   announcementType: ..., 
   publishFrom: ..., // optional
   publishedUntil: ..., // optional
+  isPublished: ..., // optional
+  externalUrl: ..., // optional
   sourcePostId: ..., // optional
   sourcePhotoUrl: ..., // optional
 };
@@ -287,7 +496,7 @@ const createAnnouncementVars: CreateAnnouncementVariables = {
 // Call the `createAnnouncementRef()` function to get a reference to the mutation.
 const ref = createAnnouncementRef(createAnnouncementVars);
 // Variables can be defined inline as well.
-const ref = createAnnouncementRef({ title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
+const ref = createAnnouncementRef({ title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., isPublished: ..., externalUrl: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -346,6 +555,7 @@ export interface UpdateAnnouncementVariables {
   announcementType: string;
   publishFrom?: TimestampString | null;
   publishedUntil?: TimestampString | null;
+  externalUrl?: string | null;
   sourcePostId?: UUIDString | null;
   sourcePhotoUrl?: string | null;
 }
@@ -373,6 +583,7 @@ const updateAnnouncementVars: UpdateAnnouncementVariables = {
   announcementType: ..., 
   publishFrom: ..., // optional
   publishedUntil: ..., // optional
+  externalUrl: ..., // optional
   sourcePostId: ..., // optional
   sourcePhotoUrl: ..., // optional
 };
@@ -381,7 +592,7 @@ const updateAnnouncementVars: UpdateAnnouncementVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await updateAnnouncement(updateAnnouncementVars);
 // Variables can be defined inline as well.
-const { data } = await updateAnnouncement({ announcementId: ..., title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
+const { data } = await updateAnnouncement({ announcementId: ..., title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., externalUrl: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -410,6 +621,7 @@ const updateAnnouncementVars: UpdateAnnouncementVariables = {
   announcementType: ..., 
   publishFrom: ..., // optional
   publishedUntil: ..., // optional
+  externalUrl: ..., // optional
   sourcePostId: ..., // optional
   sourcePhotoUrl: ..., // optional
 };
@@ -417,11 +629,123 @@ const updateAnnouncementVars: UpdateAnnouncementVariables = {
 // Call the `updateAnnouncementRef()` function to get a reference to the mutation.
 const ref = updateAnnouncementRef(updateAnnouncementVars);
 // Variables can be defined inline as well.
-const ref = updateAnnouncementRef({ announcementId: ..., title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
+const ref = updateAnnouncementRef({ announcementId: ..., title: ..., body: ..., announcementType: ..., publishFrom: ..., publishedUntil: ..., externalUrl: ..., sourcePostId: ..., sourcePhotoUrl: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);
 const ref = updateAnnouncementRef(dataConnect, updateAnnouncementVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.announcement_update);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.announcement_update);
+});
+```
+
+## SetAnnouncementPublished
+You can execute the `SetAnnouncementPublished` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-announcements/index.d.ts](./index.d.ts):
+```typescript
+setAnnouncementPublished(vars: SetAnnouncementPublishedVariables): MutationPromise<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+
+interface SetAnnouncementPublishedRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: SetAnnouncementPublishedVariables): MutationRef<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+}
+export const setAnnouncementPublishedRef: SetAnnouncementPublishedRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+setAnnouncementPublished(dc: DataConnect, vars: SetAnnouncementPublishedVariables): MutationPromise<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+
+interface SetAnnouncementPublishedRef {
+  ...
+  (dc: DataConnect, vars: SetAnnouncementPublishedVariables): MutationRef<SetAnnouncementPublishedData, SetAnnouncementPublishedVariables>;
+}
+export const setAnnouncementPublishedRef: SetAnnouncementPublishedRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the setAnnouncementPublishedRef:
+```typescript
+const name = setAnnouncementPublishedRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `SetAnnouncementPublished` mutation requires an argument of type `SetAnnouncementPublishedVariables`, which is defined in [dataconnect-announcements/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface SetAnnouncementPublishedVariables {
+  announcementId: UUIDString;
+  isPublished: boolean;
+}
+```
+### Return Type
+Recall that executing the `SetAnnouncementPublished` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `SetAnnouncementPublishedData`, which is defined in [dataconnect-announcements/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface SetAnnouncementPublishedData {
+  announcement_update?: Announcement_Key | null;
+}
+```
+### Using `SetAnnouncementPublished`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, setAnnouncementPublished, SetAnnouncementPublishedVariables } from '@dataconnect/announcements-generated';
+
+// The `SetAnnouncementPublished` mutation requires an argument of type `SetAnnouncementPublishedVariables`:
+const setAnnouncementPublishedVars: SetAnnouncementPublishedVariables = {
+  announcementId: ..., 
+  isPublished: ..., 
+};
+
+// Call the `setAnnouncementPublished()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await setAnnouncementPublished(setAnnouncementPublishedVars);
+// Variables can be defined inline as well.
+const { data } = await setAnnouncementPublished({ announcementId: ..., isPublished: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await setAnnouncementPublished(dataConnect, setAnnouncementPublishedVars);
+
+console.log(data.announcement_update);
+
+// Or, you can use the `Promise` API.
+setAnnouncementPublished(setAnnouncementPublishedVars).then((response) => {
+  const data = response.data;
+  console.log(data.announcement_update);
+});
+```
+
+### Using `SetAnnouncementPublished`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, setAnnouncementPublishedRef, SetAnnouncementPublishedVariables } from '@dataconnect/announcements-generated';
+
+// The `SetAnnouncementPublished` mutation requires an argument of type `SetAnnouncementPublishedVariables`:
+const setAnnouncementPublishedVars: SetAnnouncementPublishedVariables = {
+  announcementId: ..., 
+  isPublished: ..., 
+};
+
+// Call the `setAnnouncementPublishedRef()` function to get a reference to the mutation.
+const ref = setAnnouncementPublishedRef(setAnnouncementPublishedVars);
+// Variables can be defined inline as well.
+const ref = setAnnouncementPublishedRef({ announcementId: ..., isPublished: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = setAnnouncementPublishedRef(dataConnect, setAnnouncementPublishedVars);
 
 // Call `executeMutation()` on the reference to execute the mutation.
 // You can use the `await` keyword to wait for the promise to resolve.

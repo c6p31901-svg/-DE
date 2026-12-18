@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -17,9 +17,10 @@
     <!-- 既存の style.css?v=2 -->
     
     <style>html,body,#leaflet-map{width:100%;height:100%;margin:0;padding:0}.side-menu-drawer{z-index:50;background-color:#f8fafc;flex-direction:column;width:280px;padding:1.5rem;transition:transform .3s ease-in-out;display:flex;position:fixed;top:0;bottom:0;left:0}.side-menu-drawer.is-closed{transform:translate(-100%)}.menu-overlay{z-index:40;background-color:#00000080;position:fixed;inset:0}.fullscreen-page{z-index:30;color:#f8fafc;background-color:#f8fafc;position:fixed;inset:0;overflow-y:auto}.hamburger-btn,.drawer-close-btn,.back-to-map-btn{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;justify-content:center;align-items:center;padding:.75rem;display:inline-flex;box-shadow:0 4px 6px -1px #0000001a}.geo-status-badge{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background-color:#0f172ad9;border:1px solid #334155;border-radius:9999px;align-items:center;gap:.5rem;padding:.5rem 1rem;font-size:.875rem;display:flex;box-shadow:0 4px 6px -1px #0000001a}.drawer-header{border-bottom:1px solid #334155;align-items:center;gap:1rem;margin-bottom:1rem;padding-bottom:1rem;display:flex}.drawer-title{font-size:1.25rem;font-weight:700}.drawer-nav{flex-direction:column;gap:.5rem;display:flex}.drawer-item{text-align:left;border-radius:.5rem;padding:.75rem 1rem;transition:background-color .2s}.drawer-item:hover{background-color:#1e293b}.trash-item{color:#f8fafc;background-color:#1e293b;border-radius:.5rem;gap:1rem;padding:1rem;display:flex;box-shadow:0 1px 3px #0000001a}.trash-image-placeholder{color:#cbd5e1;background-color:#334155;border-radius:.375rem;justify-content:center;align-items:center;width:80px;height:80px;font-size:.75rem;display:flex}.custom-pin-danger,.custom-trash-icon,.custom-user-icon,.garbage-post-icon{background:0 0!important;border:none!important}body.auth-checking{visibility:hidden}body.auth-ready{visibility:visible}</style>
-  <script type="module" crossorigin src="/assets/app/index-CWOvOuPK.js"></script>
+  <script type="module" crossorigin src="/assets/app/index-DftGycoW.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-P2Xu9kJm.js">
   <link rel="modulepreload" crossorigin href="/assets/index.esm-BZYvJyv1.js">
+  <link rel="modulepreload" crossorigin href="/assets/index.esm-DjPpMBpm.js">
   <link rel="modulepreload" crossorigin href="/assets/database-ColXhIAA.js">
   <link rel="stylesheet" crossorigin href="/assets/index-CQ3yyQ3i.css">
 </head>
@@ -160,25 +161,35 @@
 
     <!-- 📄 お知らせ画面 -->
     <section id="notice-page" class="fullscreen-page hidden">
-        <div class="p-6 max-w-2xl mx-auto w-full">
-            <button class="back-to-map-btn mb-6" aria-label="マップに戻る">
-                <i class="fa-solid fa-chevron-left"></i>
-            </button>
-            <div class="space-y-10 pt-2">
-                <article class="space-y-3">
-                    <h2 class="text-xl font-bold tracking-tight">ボランティア活動募集</h2>
-                    <div class="border-b-2 border-slate-400 w-full my-2"></div>
-                </article>
-                <article class="space-y-3">
-                    <h2 class="text-xl font-bold tracking-tight">危険海岸漂着物のお知らせ</h2>
-                    <div class="border-b-2 border-slate-400 w-full my-2"></div>
-                </article>
-            </div>
+    <div class="p-6 max-w-2xl mx-auto w-full">
+        <button class="back-to-map-btn mb-6" aria-label="マップに戻る">
+            <i class="fa-solid fa-chevron-left"></i>
+        </button>
+        <div class="space-y-10 pt-2">
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">気象・海象情報</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-weather" class="space-y-4"></div>
+            </article>
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">ボランティア活動募集</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-volunteer" class="space-y-4"></div>
+            </article>
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">危険海岸漂着物のお知らせ</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-hazard" class="space-y-4"></div>
+            </article>
+            <article class="space-y-3">
+                <h2 class="text-xl font-bold tracking-tight">その他のお知らせ</h2>
+                <div class="border-b-2 border-slate-400 w-full my-2"></div>
+                <div id="public-notice-other" class="space-y-4"></div>
+            </article>
         </div>
-    </section>
-
-    <!-- 🖼️ ごみ一覧機能画面 -->
-    <section id="trash-page" class="fullscreen-page hidden">
+    </div>
+</section>
+<section id="trash-page" class="fullscreen-page hidden">
         <header class="flex items-center gap-4 px-6 py-4 border-b border-slate-700 sticky top-0 bg-slate-900 z-10">
             <button class="back-to-map-btn" aria-label="マップに戻る">
                 <i class="fa-solid fa-chevron-left"></i>
@@ -243,7 +254,7 @@
         </div>
     </section>
 
-    <!-- ⚙️ スクリプト（超軽量・瞬時描画＋DB連動＆ローカルデモ自動切替） -->
+    <!-- ⚙️ スクリプト（超軽量・瞬時描画＋DB連動＆ローカルデモ自動切替） -->
     <script>
         let map;
         let userMarker = null;

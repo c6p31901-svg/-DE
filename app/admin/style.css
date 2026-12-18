@@ -54,3 +54,13 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
   height: 100%;
 }
 
+
+/* お知らせ管理：カード高さ調整 */
+.notice-layout {
+  align-items: start;
+}
+
+.notice-layout > .panel {
+  align-self: start;
+  height: fit-content;
+}
