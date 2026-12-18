@@ -43,6 +43,7 @@ const CATEGORIES = [
 const $ = (selector) => document.querySelector(selector);
 
 let announcements = [];
+let selectedAnnouncementCategory = CATEGORIES[0];
 let hazardousPosts = [];
 let initialized = false;
 let editingId = null;
@@ -190,12 +191,30 @@ function renderAnnouncements() {
   const list = $("#notice-list");
   if (!list) return;
 
+  const tabs = $("#notice-category-tabs");
+  if (tabs) {
+    tabs.querySelectorAll("[data-category]").forEach((button) => {
+      const active = button.dataset.category === selectedAnnouncementCategory;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   if (announcements.length === 0) {
     list.innerHTML = "<p>登録済みのお知らせはありません。</p>";
     return;
   }
 
-  list.innerHTML = announcements.map((item) => {
+  const filteredAnnouncements = announcements.filter(
+    (item) => item.announcementType === selectedAnnouncementCategory
+  );
+
+  if (filteredAnnouncements.length === 0) {
+    list.innerHTML = `<p>「${escapeHtml(selectedAnnouncementCategory)}」のお知らせはありません。</p>`;
+    return;
+  }
+
+  list.innerHTML = filteredAnnouncements.map((item) => {
     const externalUrl = safeHttpUrl(item.externalUrl);
     return `
       <article class="notice-item" data-id="${escapeHtml(item.announcementId)}">
@@ -216,7 +235,6 @@ function renderAnnouncements() {
     `;
   }).join("");
 }
-
 async function loadAnnouncements() {
   showStatus("お知らせを読み込んでいます。");
 
@@ -437,6 +455,13 @@ function initialize() {
 
   form.addEventListener("submit", handleSubmit, true);
   list.addEventListener("click", handleListAction);
+  $("#notice-category-tabs")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-category]");
+    if (!button || !CATEGORIES.includes(button.dataset.category)) return;
+
+    selectedAnnouncementCategory = button.dataset.category;
+    renderAnnouncements();
+  });
 
   $("#notice-category")?.addEventListener("change", updateCategoryFields);
   $("#notice-source-post")?.addEventListener("change", updateSourcePreview);

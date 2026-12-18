@@ -782,10 +782,11 @@
                             const props = feature.properties || {};
                             const name = props.name || 'ごみ置き場';
                             let description = props.description ? (typeof props.description === 'object' ? (props.description.value || '') : props.description) : '詳細情報なし';
+                            description = String(description).replace(/<img\b[^>]*>/gi, '');
                             layer.bindPopup(`
                                 <div class="p-1 max-w-xs text-slate-900">
                                     <strong class="text-base text-emerald-800">${name}</strong>
-                                    <div class="mt-2 text-xs leading-relaxed overflow-hidden">${description}</div>
+                                    <div class="mt-1 text-xs leading-relaxed overflow-hidden">${description}</div>
                                 </div>
                             `);
                         }

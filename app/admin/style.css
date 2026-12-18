@@ -64,3 +64,65 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
   align-self: start;
   height: fit-content;
 }
+
+/* お知らせ管理：登録済み一覧の内部スクロール */
+@media (min-width: 1101px) {
+  .notice-layout {
+    align-items: stretch;
+  }
+
+  .notice-layout > .panel {
+    align-self: stretch;
+    height: auto;
+    min-height: 0;
+  }
+
+  .notice-layout > .panel:last-child {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .notice-layout > .panel:last-child .notice-list {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: 680px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+}
+/* お知らせ管理：カテゴリ別タブ */
+.notice-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 15px;
+}
+
+.notice-category-tabs button {
+  border: 1px solid #dbe5e9;
+  background: #fff;
+  color: #526875;
+  border-radius: 7px;
+  padding: 8px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notice-category-tabs button:hover {
+  background: #f2f8f7;
+  border-color: #8dbdb5;
+}
+
+.notice-category-tabs button.active {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+@media (max-width: 700px) {
+  .notice-category-tabs button {
+    flex: 1 1 calc(50% - 7px);
+  }
+}

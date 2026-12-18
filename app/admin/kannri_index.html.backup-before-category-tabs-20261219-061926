@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>海岸美化財団 管理者ダッシュボード</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- 投稿マップで使用するLeafletの地図ライブラリ -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    /* 投稿マップの下に表示される投稿一覧（例：注射器のような物）を非表示にする */
+    #priority-list {
+      display: none !important;
+    }
+      .bag-place-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .bag-place-card {
+      width: 100%;
+      padding: 18px;
+      text-align: left;
+      color: var(--navy, #24364b);
+      background: #fff;
+      border: 1px solid var(--line, #dce3ea);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: box-shadow .2s, transform .2s;
+    }
+
+    .bag-place-card:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,.09);
+      transform: translateY(-2px);
+    }
+
+    .bag-place-card-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .bag-place-card-date {
+      margin-top: 7px;
+      color: var(--muted, #718096);
+      font-size: 12px;
+    }
+
+    .bag-place-card-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 16px;
+      font-size: 12px;
+    }
+
+    .bag-place-count {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .bag-place-uncollected {
+      color: #b45309;
+    }
+
+    .bag-place-collected {
+      color: #15803d;
+    }
+
+    .bag-place-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bag-place-card-open {
+  padding: 8px 12px;
+  color: var(--navy, #24364b);
+  background: #f1f5f9;
+  border: 1px solid var(--line, #dce3ea);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bag-place-card-collect {
+  padding: 8px 12px;
+  color: #fff;
+  background: #237a57;
+  border: 1px solid #237a57;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.bag-place-card-collect:disabled {
+  color: #718096;
+  background: #edf1f5;
+  border-color: #dce3ea;
+  cursor: not-allowed;
+}
+.bag-place-card-arrow {
+      margin-top: 14px;
+      text-align: right;
+      color: var(--muted, #718096);
+      font-size: 12px;
+    }
+
+    .bag-detail-panel {
+      padding: 20px;
+    }
+
+    .bag-detail-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .bag-detail-heading h3 {
+      margin: 0;
+    }
+
+    .bag-detail-heading p {
+      margin: 5px 0 0;
+      color: var(--muted, #718096);
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      .bag-place-list {
+        grid-template-columns: 1fr;
+      }
+
+      .bag-detail-heading {
+        align-items: flex-start;
+      }
+    }
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div><h2>海岸美化財団</h2><small></small></div>
+    </div>
+    <nav>
+      <button class="nav-item active" data-view="dashboard"><span>▦</span>ホーム</button>
+      <button class="nav-item" data-view="reports"><span>📍</span> ごみ投稿管理 <b id="nav-report-count"></b></button>
+      <button class="nav-item" data-view="danger"><span>⚠</span> 危険物確認</button>
+      <button class="nav-item" data-view="bags"><span>▤</span> ごみ袋回収管理</button>
+      <button class="nav-item" data-view="notices"><span>✉</span> お知らせ管理</button>
+      <button class="nav-item" data-view="cleaning"><span>⌖</span> 清掃計画</button>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow"></p>
+        <h1 id="page-title">ホーム</h1>
+      </div>
+      <div class="top-actions">
+        <span class="today" id="today-label"></span>
+        <div class="admin-label">
+          <strong>財団管理者画面</strong>
+          <small>ログイン中</small>
+        </div>
+
+        <button id="logout-button" class="outline">
+          ログアウト
+        </button>
+      </div>
+    </header>
+
+    <section id="dashboard-view" class="view">
+      <div class="stat-grid">
+        <article class="stat-card"><div class="stat-top"><span>未対応の投稿</span><span class="stat-icon blue">📍</span></div><strong id="stat-open"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>危険物の疑い</span><span class="stat-icon red">⚠</span></div><strong id="stat-danger"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>未回収のごみ袋</span><span class="stat-icon amber">▤</span></div><strong id="stat-bags"></strong><small></small></article>
+        <article class="stat-card"><div class="stat-top"><span>本日の投稿</span><span class="stat-icon green">↗</span></div><strong id="stat-today"></strong><small></small></article>
+      </div>
+
+      <div class="content-grid">
+        <section class="panel map-panel">
+          <div class="panel-heading"><div><h3>投稿マップ</h3><p></p></div><button class="text-button" data-goto="reports"><!--文字を入れる--></button></div>
+          <div class="post-map-shell">
+            <!-- index (1)(1).html のLeaflet地図を投稿マップ内に表示 -->
+            <div id="post-map" class="post-map" role="application" aria-label="湘南・三浦海岸の投稿マップ"></div>
+            <div class="map-legend post-map-legend">
+              <span><i class="legend-dot yellow-dot"></i>ごみ量：中</span>
+              <span><i class="legend-dot red-dot"></i>ごみ量：多</span>
+              <span><i class="legend-dot purple-dot"></i>危険物注意区域</span>
+              <span><i class="legend-dot green-dot"></i>GeoJSON地点</span>
+            </div>
+          </div>
+          <p id="post-map-status" class="demo-note">地図データを読み込み中です。</p>
+          <div id="priority-list" class="priority-list"></div>
+        </section>
+      </div>
+
+      <section class="panel table-panel">
+        <div class="panel-heading"><div><h3>最新のごみ投稿</h3><p></p></div><button class="text-button" data-goto="reports">すべて見る →</button></div>
+        <div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>ごみ情報</th><th>優先度</th><th>状態</th><th></th></tr></thead><tbody id="recent-table"></tbody></table></div>
+      </section>
+    </section>
+
+    <section id="reports-view" class="view hidden">
+      <section class="panel" id="report-export-panel" style="padding:20px; margin-bottom:16px;">
+  <h3>CSV・報告書作成</h3>
+  <p>出力対象となる投稿の条件を指定してください。</p>
+
+  <div style="display:flex; flex-wrap:wrap; gap:16px; margin:16px 0;">
+
+    <label style="display:grid; gap:6px;">
+      開始日
+      <input type="date" id="export-start-date">
+    </label>
+
+    <label style="display:grid; gap:6px;">
+      終了日
+      <input type="date" id="export-end-date">
+    </label>
+
+    <label style="display:grid; gap:6px;">
+      回収状況
+      <select id="export-status">
+        <option value="all">すべて</option>
+        <option value="uncollected">未回収</option>
+        <option value="回収済み">回収済み</option>
+      </select>
+    </label>
+
+    <label style="display:grid; gap:6px;">
+      危険物
+      <select id="export-danger">
+        <option value="all">すべて</option>
+        <option value="danger">危険物の疑いあり</option>
+      </select>
+    </label>
+
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:12px;">
+    <button type="button" class="outline" id="export-btn" disabled>
+      CSVを書き出す
+    </button>
+
+    <button type="button" class="outline" id="create-report-btn" disabled>
+      報告書を作成する
+    </button>
+  </div>
+
+  <p id="export-summary" style="margin-top:12px;">
+    日付を指定しない場合は全期間が対象です。
+  </p>
+</section>
+      
+      <div class="toolbar"><input id="report-search" type="search" placeholder="場所・ごみの種類で検索"><select id="status-filter"><option value="all">すべての状態</option><option value="未対応">未対応</option><option value="対応中">対応中</option><option value="回収済み">回収済み</option></select><select id="priority-filter"><option value="all">すべての優先度</option><option value="高">高</option><option value="中">中</option><option value="低">低</option></select></div>
+      <div class="toolbar" style="gap:12px; margin-bottom:12px;">
+  <span id="selected-post-count">0件選択中</span>
+  <button type="button" class="outline" id="clear-post-selection">選択解除</button>
+  <button type="button" class="outline" id="bulk-delete-posts" disabled>選択した投稿を削除</button>
+</div><section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>投稿日時</th><th>場所</th><th>投稿内容</th><th>優先度</th><th>状態</th><th>操作</th></tr></thead><tbody id="reports-table"></tbody></table></div></section>
+    </section>
+
+    <section id="danger-view" class="view hidden">
+      <div class="page-intro"><div><h2>危険物確認</h2><p>AI判定は参考情報です。安全確認と対応判断は財団職員が行ってください。</p></div></div>
+      <div class="notice warning"><strong>⚠ 安全上の注意</strong><span>注射器・毒性のある漂着生物などは、素手で触れず、必要に応じて関係機関へ連絡してください。</span></div>
+      <div id="danger-cards" class="danger-grid"></div>
+    </section>
+
+    <section id="bags-view" class="view hidden">
+  <div class="page-intro">
+    <div>
+      <h2>ごみ袋回収管理</h2>
+      <p>ボランティアによるごみ袋設置報告と回収状況を管理します。</p>
+    </div>
+  </div>
+  <div id="bags-groups" class="bag-place-list"></div>
+
+  <div id="bags-detail" class="hidden">
+    <section class="panel bag-detail-panel">
+      <div class="bag-detail-heading">
+        <div>
+          <h3 id="bags-detail-title">置き場の詳細</h3>
+          <p id="bags-detail-count"></p>
+        </div>
+        <button type="button" class="outline" data-bags-back>
+          ← 置き場一覧に戻る
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>報告日時</th>
+              <th>指定置き場</th>
+              <th>写真・報告内容</th>
+              <th>報告者</th>
+              <th>状態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="bags-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</section>
+<section id="notices-view" class="view hidden">
+      <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>
+      <div class="content-grid notice-layout">
+        <section class="panel">
+          <h3>お知らせを作成</h3>
+          <form id="notice-form">
+            <label>タイトル<input id="notice-title" required maxlength="80" placeholder="例：高波に注意してください"></label>
+            <label>カテゴリ<select id="notice-category"><option>気象・海象情報</option><option>ボランティア募集</option><option>危険物情報</option><option>その他</option></select></label>
+            <label>本文<textarea id="notice-body" required rows="5" maxlength="500" placeholder="お知らせ内容を入力してください"></textarea></label>
+            <label>公開開始日時<input id="notice-publish-from" type="datetime-local" required></label>
+            <label>公開終了日時<input id="notice-published-until" type="datetime-local" required></label>
+            <label style="display:flex;align-items:center;gap:8px;">
+              <input id="notice-is-published" type="checkbox" checked style="width:auto;">
+              公開する
+            </label>
+            <div id="notice-external-url-wrap" hidden>
+              <label>募集ページURL<input id="notice-external-url" type="url" placeholder="https://example.com"></label>
+            </div>
+            <div id="notice-source-post-wrap" hidden>
+              <label>関連する危険物投稿<select id="notice-source-post"><option value="">投稿を選択してください</option></select></label>
+              <img id="notice-source-preview" alt="選択した危険物投稿の写真" hidden style="max-width:200px;">
+            </div>
+            <button class="primary" type="submit">お知らせを追加</button>
+            <button id="notice-cancel-edit" type="button" hidden>編集をキャンセル</button>
+          </form>
+          <p class="demo-note">※ このデモでは画面内に追加されます。LINEへの実送信は行いません。</p>
+        </section>
+        <section class="panel"><div class="panel-heading"><div><h3>登録済みのお知らせ</h3><p>新しい順</p></div></div><div id="notice-list" class="notice-list"></div></section>
+      </div>
+    </section>
+
+    <section id="cleaning-view" class="view hidden">
+      <div class="page-intro"><div><h2>清掃計画</h2><p>投稿状況を参考に、確認・清掃を優先する区域を整理します。</p></div></div>
+
+      <!-- 清掃計画用：時系列スライダー＆マップ -->
+      <section class="panel map-panel" style="margin-bottom:20px;">
+        <div class="panel-heading">
+          <div>
+            <h3>時系列マップ（清掃計画シミュレーション）</h3>
+            <p>スライダーを動かして、期間ごとの海岸区域内の投稿・推奨清掃ゾーンの推移を確認できます。</p>
+          </div>
+          <span id="cleaning-time-label" style="font-weight:700;color:var(--teal);background:var(--teal-light);padding:4px 12px;border-radius:999px;font-size:13px;">全期間</span>
+        </div>
+
+        <div class="post-map-shell">
+          <div id="cleaning-map" class="post-map" role="application" aria-label="清掃計画用 時系列マップ"></div>
+          <div class="map-legend post-map-legend">
+            <span><i class="legend-dot yellow-dot"></i>ごみ量：中</span>
+            <span><i class="legend-dot red-dot"></i>ごみ量：多</span>
+            <span><i class="legend-dot purple-dot"></i>危険物注意区域</span>
+            <span><i class="legend-dot green-dot"></i>GeoJSON地点</span>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;padding:14px 18px;background:#f8fafc;border:1px solid var(--line);border-radius:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong style="font-size:14px;color:var(--navy);">時系列フィルター</strong>
+              <select id="cleaning-time-range" style="padding:5px 9px;border:1px solid var(--line);border-radius:6px;font-size:12px;background:#fff;color:var(--navy);">
+                <option value="all">全期間</option>
+                <option value="14">過去14日</option>
+                <option value="7">過去7日</option>
+                <option value="3">過去3日</option>
+                <option value="1">過去1日</option>
+                <option value="0.5">過去12時間</option>
+                <option value="0.16666666666666666">過去4時間</option>
+              </select>
+              <button type="button" id="cleaning-play-btn" class="outline" style="padding:4px 12px;font-size:12px;">▶ 再生</button>
+            </div>
+            <span id="cleaning-count-label" style="font-size:13px;color:var(--muted);">表示: 0 / 0件</span>
+          </div>
+
+          <input
+            type="range"
+            id="cleaning-time-slider"
+            min="0"
+            max="1000"
+            step="1"
+            value="1000"
+            style="width:100%;accent-color:var(--teal);cursor:pointer;"
+          >
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px;">
+            <span id="cleaning-time-start-label">最古の投稿</span>
+            <span id="cleaning-time-end-label">現在</span>
+          </div>
+        </div>
+
+        <p id="cleaning-map-status" class="demo-note">「清掃計画」タブを開くと地図が表示されます。</p>
+      </section>
+
+    </section>
+  </main>
+
+  <dialog id="detail-dialog" class="detail-dialog">
+    <form method="dialog"><button class="dialog-close" aria-label="閉じる">×</button></form>
+    <div id="detail-content"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+  <script type="module" src="announcements.js"></script>
+</body>
+</html>

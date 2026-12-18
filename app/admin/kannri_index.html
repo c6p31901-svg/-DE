@@ -340,7 +340,13 @@
           </form>
           <p class="demo-note">※ このデモでは画面内に追加されます。LINEへの実送信は行いません。</p>
         </section>
-        <section class="panel"><div class="panel-heading"><div><h3>登録済みのお知らせ</h3><p>新しい順</p></div></div><div id="notice-list" class="notice-list"></div></section>
+        <section class="panel"><div class="panel-heading"><div><h3>登録済みのお知らせ</h3><p>新しい順</p></div></div><div id="notice-category-tabs" class="notice-category-tabs" role="group" aria-label="お知らせカテゴリ">
+  <button type="button" class="active" data-category="気象・海象情報" aria-pressed="true">気象・海象情報</button>
+  <button type="button" data-category="ボランティア募集" aria-pressed="false">ボランティア募集</button>
+  <button type="button" data-category="危険物情報" aria-pressed="false">危険物情報</button>
+  <button type="button" data-category="その他" aria-pressed="false">その他</button>
+</div>
+        <div id="notice-list" class="notice-list"></div></section>
       </div>
     </section>
 
