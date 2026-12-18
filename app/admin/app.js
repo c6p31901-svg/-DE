@@ -112,7 +112,18 @@ let coastalZoneLayer = null;
 let loadedCoastalZones = null;
 let heatmapZoneLayerGroup = null;
 let hazardLayerGroup = null;
+
 let postMarkerLayerGroup = null;
+
+// ???? ??????????????????
+const bunkyoRectZone = {
+  id: "bunkyo",
+  name: "???? ???????",
+  bounds: [
+    [35.3679, 139.4108],
+    [35.3717, 139.4161]
+  ]
+};
 
 const HAZARD_KEYWORDS = [
   "危険",
@@ -562,7 +573,18 @@ function initPostMap() {
   // 描画レイヤー
   heatmapZoneLayerGroup = L.layerGroup().addTo(postMap);
   hazardLayerGroup = L.layerGroup().addTo(postMap);
-  postMarkerLayerGroup = L.layerGroup().addTo(postMap);
+  
+postMarkerLayerGroup = L.layerGroup().addTo(postMap);
+
+// ????????????????????
+L.rectangle(bunkyoRectZone.bounds, {
+  color: "#06b6d4",
+  fillColor: "#0891b2",
+  fillOpacity: 0.25,
+  weight: 2
+}).bindPopup(
+  '<strong>???? ???????</strong><br>??????????'
+).addTo(postMap);
 
   // 最新の海岸区域GeoJSON
   fetch("./coastal_zones.geojson?v=2")
@@ -2907,7 +2929,18 @@ function initCleaningMap() {
 
   cleaningZonesLayer = L.layerGroup().addTo(cleaningMap);
   cleaningDangerLayer = L.layerGroup().addTo(cleaningMap);
-  cleaningMarkersLayer = L.layerGroup().addTo(cleaningMap);
+  
+cleaningMarkersLayer = L.layerGroup().addTo(cleaningMap);
+
+// ??????????????????????
+L.rectangle(bunkyoRectZone.bounds, {
+  color: "#06b6d4",
+  fillColor: "#0891b2",
+  fillOpacity: 0.25,
+  weight: 2
+}).bindPopup(
+  '<strong>???? ???????</strong><br>??????????'
+).addTo(cleaningMap);
 
   if (loadedCoastalZones) {
     L.geoJSON(loadedCoastalZones, {
