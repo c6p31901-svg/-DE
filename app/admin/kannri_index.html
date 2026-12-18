@@ -147,15 +147,31 @@
     </section>
 
     <section id="bags-view" class="view hidden">
-      <div class="page-intro"><div><h2>ごみ袋回収管理</h2><p>ボランティアが集積したごみ袋と指定置き場の回収状況を管理します。</p></div></div>
-      <div class="toolbar" style="gap:12px; margin-bottom:12px;">
-  <span id="selected-bag-count">0件選択中</span>
-  <button class="outline" id="clear-bag-selection" type="button">選択解除</button>
-  <button class="outline" id="bulk-delete-bags" type="button" disabled>選択したごみ袋報告を削除</button>
-</div><section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>報告日時</th><th>指定置き場</th><th>袋数</th><th>報告者</th><th>状態</th><th>操作</th></tr></thead><tbody id="bags-table"></tbody></table></div></section>
-    </section>
-
-    <section id="notices-view" class="view hidden">
+  <div class="page-intro">
+    <div>
+      <h2>ごみ袋回収管理</h2>
+      <p>ボランティアによるごみ袋設置報告と回収状況を管理します。</p>
+    </div>
+  </div>
+  <section class="panel table-panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>報告日時</th>
+            <th>指定置き場</th>
+            <th>写真・報告内容</th>
+            <th>報告者</th>
+            <th>状態</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="bags-table"></tbody>
+      </table>
+    </div>
+  </section>
+</section>
+<section id="notices-view" class="view hidden">
       <div class="page-intro"><div><h2>お知らせ管理</h2><p>危険情報やボランティア募集などのお知らせを作成します。</p></div></div>
       <div class="content-grid notice-layout">
         <section class="panel">

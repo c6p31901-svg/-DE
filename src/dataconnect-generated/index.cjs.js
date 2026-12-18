@@ -358,3 +358,18 @@ exports.listGarbagePostsForAdmin = function listGarbagePostsForAdmin(dcOrOptions
   return executeQuery(listGarbagePostsForAdminRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
 }
 ;
+
+const listGarbagePlacesForAdminRef = (dc) => {
+  const { dc: dcInstance} = validateArgs(connectorConfig, dc, undefined);
+  dcInstance._useGeneratedSdk();
+  return queryRef(dcInstance, 'ListGarbagePlacesForAdmin');
+}
+listGarbagePlacesForAdminRef.operationName = 'ListGarbagePlacesForAdmin';
+exports.listGarbagePlacesForAdminRef = listGarbagePlacesForAdminRef;
+
+exports.listGarbagePlacesForAdmin = function listGarbagePlacesForAdmin(dcOrOptions, options) {
+  
+  const { dc: dcInstance, vars: inputVars, options: inputOpts } = validateArgsWithOptions(connectorConfig, dcOrOptions, options, undefined,false, false);
+  return executeQuery(listGarbagePlacesForAdminRef(dcInstance, inputVars), inputOpts && { fetchPolicy: inputOpts.fetchPolicy });
+}
+;

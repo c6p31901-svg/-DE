@@ -1,4 +1,4 @@
-import { auth, dataConnect, functions } from "./firebase.js";
+﻿import { auth, dataConnect, functions } from "./firebase.js";
 import { httpsCallable } from "firebase/functions";
 
 import {
@@ -11,7 +11,10 @@ import {
   deleteGarbagePost,
   markGarbagePostCollected,
   markGarbagePostUncollected,
-  listUsers
+  listUsers,
+  listGarbagePlacesForAdmin,
+  markGarbagePlaceCollected,
+  markGarbagePlaceUncollected
 } from "../../src/dataconnect-generated/esm/index.esm.js";
 
 // 管理者UID
@@ -775,40 +778,8 @@ const reports = [
   }
 ];
 
-let bags = [
-  {
-    id: 1,
-    date: "2026/10/12 08:50",
-    place: "茅ヶ崎市・第3置き場",
-    count: 4,
-    reporter: "ビーチクリーン湘南",
-    status: "未回収"
-  },
-  {
-    id: 2,
-    date: "2026/10/12 08:15",
-    place: "藤沢市・第2置き場",
-    count: 7,
-    reporter: "個人ボランティア",
-    status: "未回収"
-  },
-  {
-    id: 3,
-    date: "2026/10/11 15:40",
-    place: "平塚市・第1置き場",
-    count: 3,
-    reporter: "湘南美化グループ",
-    status: "未回収"
-  },
-  {
-    id: 4,
-    date: "2026/10/11 11:20",
-    place: "鎌倉市・第4置き場",
-    count: 5,
-    reporter: "海岸清掃チーム",
-    status: "回収済み"
-  }
-];
+let bags = [];
+let bagsLoadState = "loading";
 
 let notices = [
   {
@@ -1008,22 +979,135 @@ function renderDanger() {
 }
 
 function renderBags() {
-  $("#bags-table").innerHTML = bags.map(b => `
+  const tbody = $("#bags-table");
+
+  if (!bags.length) {
+    const message = bagsLoadState === "loading"
+      ? "ごみ袋報告を読み込んでいます。"
+      : bagsLoadState === "error"
+        ? "ごみ袋報告を読み込めませんでした。"
+        : "ごみ袋の設置報告はありません。";
+
+    tbody.innerHTML = `<tr><td colspan="6">${message}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = bags.map(b => `
     <tr>
       <td>${escapeHtml(b.date)}</td>
       <td><span class="table-place">${escapeHtml(b.place)}</span></td>
-      <td>${b.count}袋</td>
-      <td>${escapeHtml(b.reporter)}</td>
-      <td>${statusPill(b.status === "回収済み" ? "回収済み" : "未対応")}</td>
       <td>
-        ${b.status === "未回収"
-          ? `<button class="mini-btn" data-bag="${b.id}">回収済みにする</button>`
-          : "—"}
+        <a href="${escapeHtml(b.photoUrl)}" target="_blank" rel="noopener noreferrer">
+          <img
+            src="${escapeHtml(b.photoUrl)}"
+            alt="ごみ袋設置報告の写真"
+            loading="lazy"
+            style="width:88px;height:66px;object-fit:cover;border-radius:6px;"
+          >
+        </a>
+        ${b.note ? `<div class="table-sub">${escapeHtml(b.note)}</div>` : ""}
+      </td>
+      <td>${escapeHtml(b.reporter)}</td>
+      <td>${statusPill(b.status === "回収済み" ? "回収済み" : "未回収")}</td>
+      <td>
+        <button
+          class="mini-btn"
+          data-bag="${escapeHtml(b.garbagePlaceId)}"
+          data-next="${b.status === "回収済み" ? "未回収" : "回収済み"}"
+        >${b.status === "回収済み" ? "未回収に戻す" : "回収済みにする"}</button>
       </td>
     </tr>
   `).join("");
 }
 
+// Data Connectからごみ袋設置報告を取得
+async function loadRealGarbagePlaces(showMessage = false) {
+  bagsLoadState = "loading";
+  renderBags();
+
+  try {
+    const result = await listGarbagePlacesForAdmin(dataConnect);
+    const places = result.data?.garbagePlaces;
+
+    if (!Array.isArray(places)) {
+      throw new Error("Invalid garbage place data");
+    }
+
+    bags = places.map(p => ({
+      garbagePlaceId: p.garbagePlaceId,
+      date: formatDate(p.placeAt),
+      place:
+        p.placeName ||
+        p.address ||
+        `指定置き場 (${Number(p.designatedLatitude).toFixed(5)}, ${Number(p.designatedLongitude).toFixed(5)})`,
+      photoUrl: p.photoUrl,
+      note: p.note || "",
+      reporter: p.placer?.displayName || "投稿者不明",
+      status: p.collectionStatus,
+      placeAtRaw: p.placeAt
+    })).sort((a, b) =>
+      new Date(b.placeAtRaw).getTime() - new Date(a.placeAtRaw).getTime()
+    );
+
+    bagsLoadState = "ready";
+    renderBags();
+    updateStats();
+
+    console.log("[Data Connect] ごみ袋報告取得件数:", bags.length);
+
+    if (showMessage) {
+      showToast(`ごみ袋報告を ${bags.length} 件読み込みました。`);
+    }
+  } catch (error) {
+    bagsLoadState = "error";
+    bags = [];
+    renderBags();
+    updateStats();
+
+    console.error("[Data Connect] ごみ袋報告取得エラー:", error);
+
+    if (showMessage) {
+      showToast("ごみ袋報告を読み込めませんでした。");
+    }
+  }
+}
+
+// ごみ袋報告の回収状態をDBに保存
+async function changeGarbagePlaceStatus(garbagePlaceId, nextStatus) {
+  if (!currentUser || !ADMIN_UIDS.includes(currentUser.uid)) {
+    showToast("管理者権限がありません。");
+    return;
+  }
+
+  const collected = nextStatus === "回収済み";
+
+  if (!collected && nextStatus !== "未回収") return;
+
+  if (!confirm(
+    collected
+      ? "このごみ袋報告を回収済みにしますか？"
+      : "このごみ袋報告を未回収に戻しますか？"
+  )) return;
+
+  try {
+    if (collected) {
+      await markGarbagePlaceCollected(dataConnect, { garbagePlaceId });
+    } else {
+      await markGarbagePlaceUncollected(dataConnect, { garbagePlaceId });
+    }
+
+    await loadRealGarbagePlaces(false);
+
+    showToast(
+      collected
+        ? "ごみ袋報告を回収済みに更新しました。"
+        : "ごみ袋報告を未回収に戻しました。"
+    );
+  } catch (error) {
+    console.error("[Data Connect] ごみ袋回収状態更新エラー:", error);
+    showToast("ごみ袋の回収状態を更新できませんでした。");
+  }
+}
 function renderNotices() {
   $("#notice-list").innerHTML = notices.map(n => `
     <article class="notice-item">
@@ -1393,20 +1477,15 @@ document.addEventListener("click", async e => {
     return;
   }
 
-  // ごみ袋の回収状況変更（従来のデモ処理）
+  // ごみ袋報告の回収状況変更
   const bag = e.target.closest("[data-bag]");
 
   if (bag) {
-    const b = bags.find(
-      x => x.id === Number(bag.dataset.bag)
+    await changeGarbagePlaceStatus(
+      bag.dataset.bag,
+      bag.dataset.next
     );
-
-    if (b) {
-      b.status = "回収済み";
-      renderBags();
-      updateStats();
-      showToast("ごみ袋を回収済みに更新しました");
-    }
+    return;
   }
 });
 
@@ -2313,7 +2392,7 @@ renderNotices();
 initPostMap();
 
 loadRealReports();
-
+loadRealGarbagePlaces();
 // Data Connectから実際の投稿を取得
 async function loadRealReports(showMessage = true) {
   const loadVersion = ++reportLoadVersion;

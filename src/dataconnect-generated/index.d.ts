@@ -183,6 +183,26 @@ export interface ListGarbagePlacesData {
   } & GarbagePlace_Key)[];
 }
 
+export interface ListGarbagePlacesForAdminData {
+  garbagePlaces: ({
+    garbagePlaceId: UUIDString;
+    placer: {
+      userId: UUIDString;
+      displayName?: string | null;
+    } & User_Key;
+    collectionStatus: string;
+    placeAt: TimestampString;
+    photoUrl: string;
+    note?: string | null;
+    placeName?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    designatedLatitude: number;
+    designatedLongitude: number;
+    address?: string | null;
+  } & GarbagePlace_Key)[];
+}
+
 export interface ListGarbagePostsData {
   garbagePosts: ({
     postId: UUIDString;
@@ -669,4 +689,16 @@ export const listGarbagePostsForAdminRef: ListGarbagePostsForAdminRef;
 
 export function listGarbagePostsForAdmin(options?: ExecuteQueryOptions): QueryPromise<ListGarbagePostsForAdminData, undefined>;
 export function listGarbagePostsForAdmin(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListGarbagePostsForAdminData, undefined>;
+
+interface ListGarbagePlacesForAdminRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (): QueryRef<ListGarbagePlacesForAdminData, undefined>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect): QueryRef<ListGarbagePlacesForAdminData, undefined>;
+  operationName: string;
+}
+export const listGarbagePlacesForAdminRef: ListGarbagePlacesForAdminRef;
+
+export function listGarbagePlacesForAdmin(options?: ExecuteQueryOptions): QueryPromise<ListGarbagePlacesForAdminData, undefined>;
+export function listGarbagePlacesForAdmin(dc: DataConnect, options?: ExecuteQueryOptions): QueryPromise<ListGarbagePlacesForAdminData, undefined>;
 

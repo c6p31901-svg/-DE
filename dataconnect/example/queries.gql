@@ -265,3 +265,28 @@ query ListGarbagePostsForAdmin
     note
   }
 }
+
+# ==========================================
+# 管理者用 ごみ袋設置報告一覧
+# ==========================================
+
+query ListGarbagePlacesForAdmin
+@auth(expr: "auth.uid == 'hRlJwg9MjVcKsGm4ugvb37oxRlt2' || auth.uid == 'uRg1XoqhezLs4zu70SynLuBfUpD2'") {
+  garbagePlaces {
+    garbagePlaceId
+    placer {
+      userId
+      displayName
+    }
+    collectionStatus
+    placeAt
+    photoUrl
+    note
+    placeName
+    latitude
+    longitude
+    designatedLatitude
+    designatedLongitude
+    address
+  }
+}
